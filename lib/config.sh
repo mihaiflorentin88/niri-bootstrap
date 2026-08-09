@@ -48,16 +48,20 @@ is_user_owned_config() {
   esac
 }
 
-update_component_config() {
-  local component="$1" source target relative destination
-  source="$PROJECT_ROOT/config/$component"
-  case "$component" in
-    niri) target="$CONFIG_ROOT/niri" ;;
-    noctalia) target="$CONFIG_ROOT/noctalia" ;;
-    nvim) target="$CONFIG_ROOT/nvim" ;;
-    btop) target="$CONFIG_ROOT/btop" ;;
-    *) die "Unknown config component: $component" ;;
+config_directory_name() {
+  case "$1" in
+    niri|noctalia|nvim|btop) printf '%s\n' "$1" ;;
+    lazyvim) printf '%s\n' nvim ;;
+    *) return 1 ;;
   esac
+}
+
+update_component_config() {
+  local requested_component="$1" component source target relative destination
+  component="$(config_directory_name "$requested_component")" \
+    || die "Unknown config component: $requested_component"
+  source="$PROJECT_ROOT/config/$component"
+  target="$CONFIG_ROOT/$component"
   while IFS= read -r -d '' relative; do
     relative="${relative#./}"
     is_user_owned_config "$component" "$relative" && continue
@@ -103,15 +107,10 @@ update_supporting_assets() {
 }
 
 ensure_user_owned_config() {
-  local component="$1" source target relative
+  local requested_component="$1" component source target relative
+  component="$(config_directory_name "$requested_component")" || return 0
   source="$PROJECT_ROOT/config/$component"
-  case "$component" in
-    niri) target="$CONFIG_ROOT/niri" ;;
-    noctalia) target="$CONFIG_ROOT/noctalia" ;;
-    nvim) target="$CONFIG_ROOT/nvim" ;;
-    btop) target="$CONFIG_ROOT/btop" ;;
-    *) return 0 ;;
-  esac
+  target="$CONFIG_ROOT/$component"
   while IFS= read -r -d '' relative; do
     relative="${relative#./}"
     is_user_owned_config "$component" "$relative" || continue

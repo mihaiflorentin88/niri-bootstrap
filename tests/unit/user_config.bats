@@ -23,6 +23,30 @@ setup() {
   [ "$output" = "custom-user-value" ]
 }
 
+@test "LazyVim component updates the nvim config directory" {
+  mkdir -p "$XDG_CONFIG_HOME/nvim/lua/user"
+  printf 'custom-lazyvim-value\n' >"$XDG_CONFIG_HOME/nvim/lua/user/keymaps.lua"
+  SELECTED_COMPONENTS=(lazyvim)
+
+  update_selected_configs
+
+  [ -f "$XDG_CONFIG_HOME/nvim/init.lua" ]
+  run cat "$XDG_CONFIG_HOME/nvim/lua/user/keymaps.lua"
+  [ "$status" -eq 0 ]
+  [ "$output" = "custom-lazyvim-value" ]
+  [ ! -e "$XDG_CONFIG_HOME/lazyvim" ]
+}
+
+@test "clean install deploys LazyVim to the nvim config directory" {
+  SELECTED_COMPONENTS=(lazyvim)
+
+  deploy_selected_configs
+
+  [ -f "$XDG_CONFIG_HOME/nvim/init.lua" ]
+  [ -f "$XDG_CONFIG_HOME/nvim/lua/user/keymaps.lua" ]
+  [ ! -e "$XDG_CONFIG_HOME/lazyvim" ]
+}
+
 @test "backup metadata includes operation date and description" {
   run grep -E '^(operation|created_at|description) = ' "$BACKUP_DIR/metadata.toml"
   [ "$status" -eq 0 ]
