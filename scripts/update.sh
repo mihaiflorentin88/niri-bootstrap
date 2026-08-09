@@ -54,4 +54,5 @@ update_supporting_assets
 install_noctalia_plugins_if_selected
 update_lazyvim_plugins_if_selected
 write_install_manifest
+reload_selected_configuration
 info "Update complete. User-owned configuration files were not modified."

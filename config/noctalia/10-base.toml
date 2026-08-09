@@ -50,6 +50,12 @@ wallpaper_placement = "attached"
 [system.monitor]
 enabled = true
 
+[calendar]
+enabled = true
+
+[control_center.calendar]
+show_week_numbers = true
+
 [weather]
 enabled = false
 unit = "metric"

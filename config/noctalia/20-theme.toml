@@ -6,7 +6,7 @@ wallpaper_scheme = "m3-content"
 
 [theme.templates]
 builtin_ids = ["alacritty", "btop", "gtk3", "gtk4", "ghostty", "niri", "qt", "scroll"]
-community_ids = ["neovim"]
+community_ids = ["opencode", "neovim", "steam"]
 
 [backdrop]
 blur_intensity = 0.18

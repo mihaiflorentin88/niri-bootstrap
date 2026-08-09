@@ -137,7 +137,8 @@ The primary modifier is `Super` (shown as `Mod` in Niri):
 | `Mod+F` | Maximize column |
 | `Mod+Shift+F` | Fullscreen window |
 | `Print` | Area screenshot |
-| `Mod+Shift+/` | Full keybind overlay |
+| `Mod+Shift+/` | Searchable keybind menu |
+| `Mod+Ctrl+Shift+/` | Built-in Niri keybind overlay |
 
 See [the complete keybind guide](docs/keybinds.md).
 

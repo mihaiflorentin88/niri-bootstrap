@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Niri Keybinds</title>
+<style>
+  :root { color-scheme: dark; --bg:#0f1218; --panel:#181d27; --line:#303849; --text:#eef2ff; --muted:#aeb8ce; --accent:#8bd5ca; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:22px; background:var(--bg); color:var(--text); font:14px/1.4 system-ui,sans-serif; }
+  header { position:sticky; top:0; z-index:2; padding:0 0 18px; background:linear-gradient(var(--bg) 82%,transparent); }
+  h1 { margin:0 0 12px; font-size:22px; }
+  .toolbar { display:flex; align-items:center; gap:12px; }
+  input { width:min(620px,100%); padding:11px 13px; border:1px solid var(--line); border-radius:9px; background:#0a0d12; color:var(--text); font:inherit; outline:none; }
+  input:focus { border-color:var(--accent); box-shadow:0 0 0 3px #8bd5ca25; }
+  #count { color:var(--muted); white-space:nowrap; }
+  #groups { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+  section { overflow:hidden; border:1px solid var(--line); border-radius:10px; background:var(--panel); }
+  h2 { margin:0; padding:9px 12px; background:#252c3a; color:var(--accent); font-size:14px; }
+  table { width:100%; border-collapse:collapse; }
+  td { padding:7px 10px; border-top:1px solid var(--line); vertical-align:top; }
+  td:first-child { width:47%; color:#f5c2e7; font:12px/1.45 ui-monospace,monospace; white-space:nowrap; }
+  td:last-child { color:var(--muted); }
+  .hidden { display:none; }
+  #empty { display:none; padding:28px; color:var(--muted); text-align:center; }
+  #empty.visible { display:block; }
+  @media(max-width:980px){ #groups{grid-template-columns:repeat(2,minmax(0,1fr));} }
+  @media(max-width:620px){ #groups{grid-template-columns:1fr;} .toolbar{align-items:stretch;flex-direction:column;} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Niri keybinds</h1>
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Search keys, actions, or categories…" autofocus>
+    <span id="count"></span>
+  </div>
+</header>
+<main id="groups"></main>
+<div id="empty">No matching keybinds.</div>
+<script>
+const groups = {
+  "Shell": [
+    ["Mod+Space","Launcher"],["Mod+S","Settings"],["Mod+,","Notifications"],
+    ["Mod+Ctrl+,","Dismiss active notification"],["Mod+Shift+,","Clear notification history"],
+    ["Mod+Shift+Space","Toggle bar"],["Mod+Ctrl+Space","Random wallpaper"],
+    ["Mod+Shift+W","Wallpaper picker"],["Mod+Shift+N","Night light"],
+    ["Mod+Shift+Ctrl+Q","Restart Noctalia"]
+  ],
+  "System": [
+    ["Mod+Shift+/","Searchable keybind menu"],["Mod+Ctrl+Shift+/","Built-in Niri overlay"],
+    ["Mod+Escape","Session menu"],["Mod+Shift+O","Lock screen"],["Mod+P","Cycle power profile"],
+    ["Mod+Shift+Q","Reclaim keyboard shortcuts"],["Mod+Shift+P","Power off monitors"],
+    ["Ctrl+Alt+Delete","Quit Niri"]
+  ],
+  "Applications": [
+    ["Mod+Return","Terminal"],["Mod+B","Default browser"],["Mod+E","File manager"],
+    ["Mod+N","LazyVim"],["Mod+Shift+C","btop system monitor"]
+  ],
+  "Windows": [
+    ["Mod+W","Close window"],["Mod+O","Overview"],["Mod+M","Mirror focused monitor"],
+    ["Mod+[ / Mod+]","Consume or expel left / right"],["Mod+\\","Consume into column"],
+    ["Mod+Shift+\\","Expel from column"],["Mod+Q","Toggle column tabs"],
+    ["Mod+Ctrl+T","Toggle floating"],["Mod+T","Focus floating / tiling"],["Mod+Shift+F","Fullscreen"]
+  ],
+  "Focus and movement": [
+    ["Mod+Arrows / HJKL","Focus direction"],["Mod+Ctrl+Arrows / HJKL","Move direction"],
+    ["Mod+Home / End","Focus first / last column"],["Mod+Ctrl+Home / End","Move column first / last"],
+    ["Mod+Shift+Arrows / HJKL","Focus monitor"],["Mod+Shift+Ctrl+Arrows / HJKL","Move column to monitor"],
+    ["Mod+Shift+Ctrl+Alt+Arrows / HJKL","Move workspace to monitor"]
+  ],
+  "Layout": [
+    ["Mod+F","Maximize column"],["Mod+R","Cycle column width"],["Mod+Shift+R","Cycle window height"],
+    ["Mod+C","Center column"],["Mod+Ctrl+C","Center visible columns"],
+    ["Mod+- / =","Narrow / widen column"],["Mod+Shift+- / =","Shorter / taller window"],
+    ["Mod+Alt+Left / Right","Narrow / widen column"],["Mod+Alt+Down / Up","Shorter / taller window"]
+  ],
+  "Workspaces": [
+    ["Mod+1…9","Switch workspace"],["Mod+Ctrl+1…9","Move column to workspace"],
+    ["Mod+Tab","Previous workspace"],["Mod+Wheel Up / Down","Previous / next workspace"],
+    ["Mod+Ctrl+Wheel Up / Down","Move column between workspaces"],
+    ["Mod+Wheel Left / Right","Focus column"],["Mod+Ctrl+Wheel Left / Right","Move column"],
+    ["Mod+Shift+Wheel Up / Down","Focus column"],["Mod+Ctrl+Shift+Wheel Up / Down","Move column"]
+  ],
+  "Screenshots and rules": [
+    ["Print","Area screenshot"],["Ctrl+Print","Screen screenshot"],["Alt+Print","Window screenshot"],
+    ["Mod+Alt+T","Toggle transparency rules"],["Mod+Alt+C","Toggle rapid screenshot binding"],
+    ["Mod+MouseRight","Area screenshot without saving (when enabled)"]
+  ],
+  "Media keys": [
+    ["Volume Up / Down","Adjust output volume"],["Mute / Mic Mute","Toggle output / microphone"],
+    ["Play / Pause / Next / Previous","Media playback"],["Brightness Up / Down","Adjust brightness"]
+  ]
+};
+const root=document.getElementById("groups"), search=document.getElementById("search"), count=document.getElementById("count"), empty=document.getElementById("empty");
+Object.entries(groups).forEach(([name,rows])=>{const section=document.createElement("section");section.dataset.category=name.toLowerCase();section.innerHTML=`<h2>${name}</h2><table>${rows.map(([key,action])=>`<tr data-search="${(key+" "+action).toLowerCase()}"><td>${key}</td><td>${action}</td></tr>`).join("")}</table>`;root.appendChild(section);});
+function update(){const query=search.value.trim().toLowerCase().replace(/\+/g," plus ");let shown=0;document.querySelectorAll("section").forEach(section=>{let sectionShown=0;const categoryMatch=section.dataset.category.includes(query);section.querySelectorAll("tr").forEach(row=>{const match=!query||categoryMatch||row.dataset.search.replace(/\+/g," plus ").includes(query);row.classList.toggle("hidden",!match);if(match){shown++;sectionShown++;}});section.classList.toggle("hidden",!sectionShown);});count.textContent=`${shown} keybind${shown===1?"":"s"}`;empty.classList.toggle("visible",shown===0);}
+search.addEventListener("input",update);document.addEventListener("keydown",event=>{if(event.key==="/"&&document.activeElement!==search){event.preventDefault();search.focus();}if(event.key==="Escape"&&search.value){search.value="";update();}});update();
+</script>
+</body>
+</html>

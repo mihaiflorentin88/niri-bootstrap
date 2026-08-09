@@ -149,3 +149,33 @@ update_lazyvim_plugins_if_selected() {
   backup_path "$CONFIG_ROOT/nvim/lazy-lock.json"
   nvim --headless "+Lazy! sync" +qa || warn "LazyVim plugin synchronization reported an error; run :Lazy sync for details."
 }
+
+reload_selected_configuration() {
+  local reload_failed=false
+
+  if component_selected niri && command_exists niri; then
+    if niri msg action load-config-file >/dev/null 2>&1; then
+      info "Reloaded the active Niri configuration."
+    else
+      warn "Niri is not running in this user session or rejected the reload. It will use the new configuration at next login."
+      reload_failed=true
+    fi
+  fi
+
+  if component_selected noctalia && command_exists noctalia; then
+    if noctalia msg config-reload >/dev/null 2>&1; then
+      info "Reloaded the active Noctalia configuration."
+    else
+      # Noctalia also watches both config layers, but an inactive shell cannot
+      # receive IPC. It will load the files when it starts.
+      warn "Noctalia is not running in this user session or rejected the explicit reload. It will load the configuration when it starts."
+      reload_failed=true
+    fi
+  fi
+
+  if ((${#INSTALLED_PACKAGES[@]})) || [[ "${ENABLE_AUTOLOGIN:-false}" == true ]] || [[ "$reload_failed" == true ]]; then
+    warn "A system reboot might be required for updated packages, portals, services, or login-session changes to take full effect."
+  else
+    info "The running configuration was refreshed; a system reboot is not normally required."
+  fi
+}

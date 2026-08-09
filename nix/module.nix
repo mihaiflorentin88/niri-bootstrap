@@ -23,7 +23,7 @@ in {
       };
     };
     environment.systemPackages = with pkgs; [
-      alacritty btop curl ddcutil fd git jq neovim ripgrep unzip wl-clipboard
+      alacritty btop curl ddcutil fd git jq neovim ripgrep unzip wl-clipboard wl-mirror xdg-utils yad
     ] ++ lib.optional (inputs ? noctalia) inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
   };
 }

@@ -56,6 +56,8 @@ For automation, combine `--non-interactive --yes`; source or third-party reposit
 
 The updater never writes existing protected user files. If one is missing, it recreates the empty starter template so managed includes remain valid. Before updating it backs up each selected configuration root—including its user layer—and records the update operation, ISO timestamp, and human-readable description in `metadata.toml` and `DESCRIPTION.txt`.
 
+After installation or update, the bootstrap asks a running Niri instance to reload its config and sends Noctalia's `config-reload` IPC command. If either shell is not running, it loads the new files on next login/start. The final message says when package, portal, service, autologin, or failed session reload changes mean a system reboot might be required.
+
 ## Autologin
 
 Autologin is disabled by default. The installer detects GDM, SDDM, or greetd, validates the current regular user, explains the physical-access risk, and asks for a second confirmation. System files are backed up first. NixOS users enable the module’s `autologin` option instead.

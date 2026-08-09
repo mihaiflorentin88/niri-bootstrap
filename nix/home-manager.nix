@@ -56,6 +56,7 @@ in {
         cp ${root + "/config/btop/btop.defaults.conf"} "$HOME/.config/btop/btop.conf"
       fi
     '';
-    home.packages = lib.optional (inputs ? noctalia) inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
+    home.packages = [ pkgs.jq pkgs.wl-mirror pkgs.xdg-utils pkgs.yad ]
+      ++ lib.optional (inputs ? noctalia) inputs.noctalia.packages.${pkgs.stdenv.hostPlatform.system}.default;
   };
 }

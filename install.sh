@@ -88,6 +88,7 @@ main() {
   fi
 
   write_install_manifest
+  reload_selected_configuration
   ui_summary
 }
 

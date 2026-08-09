@@ -1,1 +1,1 @@
-spawn-at-startup "noctalia"
+spawn-at-startup "bash" "-lc" "~/.config/niri/cfg/start-noctalia.sh"

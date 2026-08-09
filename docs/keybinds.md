@@ -1,6 +1,6 @@
 # Keybinds
 
-`Mod` means the Super/Windows key. Press `Mod+Shift+/` for Niri’s live overlay.
+`Mod` means the Super/Windows key. Press `Mod+Shift+/` for the searchable keybind menu, or `Mod+Ctrl+Shift+/` for Niri's built-in overlay. The menu uses YAD when available and falls back to a browser or the built-in overlay.
 
 ## Noctalia and applications
 
@@ -23,6 +23,7 @@
 | `Mod+E` | File manager through `xdg-open` |
 | `Mod+N` | LazyVim |
 | `Mod+Shift+C` | btop |
+| `Mod+Shift+Ctrl+Q` | Restart Noctalia |
 
 Media and brightness hardware keys are routed through Noctalia.
 
@@ -50,6 +51,15 @@ Media and brightness hardware keys are routed through Noctalia.
 | `Mod+Tab` | Previous workspace |
 | `Mod+Shift+arrows` | Focus monitor |
 | `Mod+Shift+Ctrl+arrows` | Move column to monitor |
+| `Mod+Shift+H/J/K/L` | Focus monitor |
+| `Mod+Shift+Ctrl+H/J/K/L` | Move column to monitor |
+| `Mod+Shift+Ctrl+Alt+arrows` or H/J/K/L | Move workspace to monitor |
+| `Mod+Home` / `Mod+End` | Focus first / last column |
+| `Mod+Ctrl+Home` / `Mod+Ctrl+End` | Move column first / last |
+| `Mod+Alt+arrows` | Adjust column width / window height |
+| `Mod+horizontal wheel` | Focus column horizontally |
+| `Mod+Ctrl+horizontal wheel` | Move column horizontally |
 | `Print`, `Ctrl+Print`, `Alt+Print` | Area, screen, or window screenshot |
+| `Ctrl+Alt+Delete` | Quit Niri |
 
-The optional `mass-screenshot` rule adds `Mod+Alt+C` for an area screenshot that is not saved to disk. Enable it with `./scripts/toggle-rule.sh mass-screenshot`; the toggle is kept in the protected user layer.
+`Mod+Alt+T` toggles the optional transparency fragment. `Mod+Alt+C` toggles rapid screenshot mode; while enabled, `Mod+MouseRight` starts an area screenshot that is not saved to disk. Toggle state is kept in the protected user layer.
