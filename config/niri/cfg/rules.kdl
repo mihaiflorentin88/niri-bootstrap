@@ -1,0 +1,30 @@
+window-rule { geometry-corner-radius 10; clip-to-geometry true; }
+layer-rule { match namespace="^noctalia-wallpaper*"; place-within-backdrop true; }
+
+window-rule {
+  match app-id=r#"firefox$"# title="^Picture-in-Picture$"
+  open-floating true
+}
+
+window-rule {
+  match app-id=r#"^org\.keepassxc\.KeePassXC$"#
+  match app-id=r#"^org\.gnome\.World\.Secrets$"#
+  match app-id="Bitwarden"
+  block-out-from "screen-capture"
+}
+
+window-rule {
+  match app-id="localsend"
+  match app-id=r#".*Authenticator$"#
+  match app-id="org.gnome.Calculator"
+  open-floating true
+  default-column-width { proportion 0.3; }
+  default-window-height { proportion 0.7; }
+}
+
+window-rule {
+  match app-id="dev.noctalia.Noctalia"
+  open-floating true
+  default-column-width { fixed 1080; }
+  default-window-height { fixed 920; }
+}

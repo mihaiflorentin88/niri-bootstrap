@@ -1,0 +1,21 @@
+layout {
+  gaps 16
+  center-focused-column "never"
+  background-color "transparent"
+  preset-column-widths { proportion 0.25; proportion 0.5; proportion 0.75; proportion 1.0; }
+  default-column-width { proportion 0.5; }
+  focus-ring { width 3; }
+  tab-indicator {
+    on
+    place-within-column
+    position "left"
+    width 10
+    gap 6
+    length total-proportion=1.0
+    gaps-between-tabs 3
+    corner-radius 6
+    active-color "#ffcc33"
+    inactive-color "#7c3aed"
+    urgent-color "#ff3b5f"
+  }
+}

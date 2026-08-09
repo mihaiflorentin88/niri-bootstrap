@@ -1,0 +1,73 @@
+[bar]
+order = ["default"]
+
+[bar.default]
+enabled = true
+position = "top"
+auto_hide = false
+reserve_space = true
+background_opacity = 0.93
+border = "outline"
+border_width = 0
+radius = 12
+thickness = 34
+margin_edge = 9
+margin_ends = 8
+padding = 14
+widget_spacing = 14
+start = ["cpu", "ram", "network_rx", "network_tx", "codex"]
+center = ["workspaces", "notifications", "volume", "clock", "network", "media", "privacy"]
+end = ["cat", "bongocat", "todo", "notes", "gamer-mode", "tray", "active_window", "control-center", "session"]
+
+[widget.cpu]
+type = "sysmon"
+stat = "cpu_usage"
+
+[widget.ram]
+type = "sysmon"
+stat = "ram_used"
+
+[widget.network_rx]
+type = "sysmon"
+stat = "net_rx"
+
+[widget.network_tx]
+type = "sysmon"
+stat = "net_tx"
+
+[widget.volume]
+type = "volume"
+device = "output"
+
+[widget.clock]
+format = "{:%-d %b %Y %H:%M}"
+
+[widget.media]
+type = "media"
+art_size = 16
+max_length = 100
+min_length = 60
+
+[widget.active_window]
+type = "active_window"
+icon_size = 14
+max_length = 145
+min_length = 60
+
+[widget.cat]
+type = "dotnetrob/cat:cat"
+
+[widget.bongocat]
+type = "noctalia/bongocat:cat"
+
+[widget.todo]
+type = "nightwatch75/todo:todo"
+
+[widget.notes]
+type = "noctalia/notes:notes"
+
+[widget.gamer-mode]
+type = "nomadcxx/gamer-mode:gamermode"
+
+[widget.codex]
+type = "salemsayed/codexbar-meter:bar"

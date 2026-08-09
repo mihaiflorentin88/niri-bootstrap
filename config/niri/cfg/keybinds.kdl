@@ -1,0 +1,113 @@
+binds {
+  Mod+Shift+Slash hotkey-overlay-title="System: Keybind Overlay" { show-hotkey-overlay; }
+
+  // Noctalia v5
+  Mod+Space hotkey-overlay-title="Shell: Launcher" { spawn-sh "noctalia msg panel-toggle launcher"; }
+  Mod+S hotkey-overlay-title="Shell: Settings" { spawn-sh "noctalia msg settings-toggle"; }
+  Mod+Comma hotkey-overlay-title="Shell: Notifications" { spawn-sh "noctalia msg panel-toggle control-center notifications"; }
+  Mod+Ctrl+Comma hotkey-overlay-title="Notifications: Dismiss Active" { spawn-sh "noctalia msg notification-clear-active"; }
+  Mod+Shift+Comma hotkey-overlay-title="Notifications: Clear All" { spawn-sh "noctalia msg notification-clear-history && noctalia msg notification-clear-active"; }
+  Mod+Shift+Space hotkey-overlay-title="Shell: Toggle Bar" { spawn-sh "noctalia msg bar-toggle"; }
+  Mod+Shift+N hotkey-overlay-title="Shell: Night Light" { spawn-sh "niri msg action do-screen-transition && noctalia msg nightlight-toggle"; }
+  Mod+Escape repeat=false hotkey-overlay-title="System: Session Menu" { spawn-sh "noctalia msg panel-toggle session"; }
+  Mod+Shift+O hotkey-overlay-title="System: Lock" { spawn-sh "noctalia msg session lock"; }
+  Mod+P hotkey-overlay-title="System: Power Profile" { spawn-sh "noctalia msg power-cycle"; }
+  Mod+Shift+W hotkey-overlay-title="Shell: Wallpaper Picker" { spawn-sh "noctalia msg panel-toggle wallpaper"; }
+  Mod+Ctrl+Space hotkey-overlay-title="Shell: Random Wallpaper" { spawn-sh "noctalia msg wallpaper random"; }
+
+  XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "noctalia msg volume-up"; }
+  XF86AudioLowerVolume allow-when-locked=true { spawn-sh "noctalia msg volume-down"; }
+  XF86AudioMute allow-when-locked=true { spawn-sh "noctalia msg volume-mute"; }
+  XF86AudioMicMute allow-when-locked=true { spawn-sh "noctalia msg mic-mute"; }
+  XF86AudioNext allow-when-locked=true { spawn-sh "noctalia msg media next"; }
+  XF86AudioPrev allow-when-locked=true { spawn-sh "noctalia msg media previous"; }
+  XF86AudioPlay allow-when-locked=true { spawn-sh "noctalia msg media toggle"; }
+  XF86AudioPause allow-when-locked=true { spawn-sh "noctalia msg media toggle"; }
+  XF86MonBrightnessUp allow-when-locked=true { spawn-sh "noctalia msg brightness-up"; }
+  XF86MonBrightnessDown allow-when-locked=true { spawn-sh "noctalia msg brightness-down"; }
+
+  // Applications
+  Mod+Return hotkey-overlay-title="Apps: Terminal" { spawn-sh "${TERMINAL:-alacritty}"; }
+  Mod+B hotkey-overlay-title="Apps: Browser" { spawn-sh "xdg-open about:blank"; }
+  Mod+E hotkey-overlay-title="Apps: Files" { spawn-sh "xdg-open \"$HOME\""; }
+  Mod+N hotkey-overlay-title="Apps: LazyVim" { spawn-sh "${TERMINAL:-alacritty} -e nvim"; }
+  Mod+Shift+C hotkey-overlay-title="Apps: System Monitor" { spawn-sh "${TERMINAL:-alacritty} -e btop"; }
+
+  // Windows and columns
+  Mod+W hotkey-overlay-title="Windows: Close" { close-window; }
+  Mod+O repeat=false hotkey-overlay-title="Windows: Overview" { toggle-overview; }
+  Mod+Left hotkey-overlay-title="Focus: Left" { focus-column-or-monitor-left; }
+  Mod+H { focus-column-or-monitor-left; }
+  Mod+Right hotkey-overlay-title="Focus: Right" { focus-column-or-monitor-right; }
+  Mod+L { focus-column-or-monitor-right; }
+  Mod+Up hotkey-overlay-title="Focus: Up" { focus-window-or-workspace-up; }
+  Mod+K { focus-window-or-workspace-up; }
+  Mod+Down hotkey-overlay-title="Focus: Down" { focus-window-or-workspace-down; }
+  Mod+J { focus-window-or-workspace-down; }
+  Mod+Ctrl+Left hotkey-overlay-title="Move: Left" { move-column-left-or-to-monitor-left; }
+  Mod+Ctrl+H { move-column-left-or-to-monitor-left; }
+  Mod+Ctrl+Right hotkey-overlay-title="Move: Right" { move-column-right-or-to-monitor-right; }
+  Mod+Ctrl+L { move-column-right-or-to-monitor-right; }
+  Mod+Ctrl+Up hotkey-overlay-title="Move: Up" { move-window-up-or-to-workspace-up; }
+  Mod+Ctrl+K { move-window-up-or-to-workspace-up; }
+  Mod+Ctrl+Down hotkey-overlay-title="Move: Down" { move-window-down-or-to-workspace-down; }
+  Mod+Ctrl+J { move-window-down-or-to-workspace-down; }
+  Mod+BracketLeft { consume-or-expel-window-left; }
+  Mod+BracketRight { consume-or-expel-window-right; }
+  Mod+Backslash { consume-window-into-column; }
+  Mod+Shift+Backslash { expel-window-from-column; }
+  Mod+Q { toggle-column-tabbed-display; }
+  Mod+Ctrl+T { toggle-window-floating; }
+  Mod+T { switch-focus-between-floating-and-tiling; }
+  Mod+Shift+F { fullscreen-window; }
+
+  // Layout
+  Mod+F { maximize-column; }
+  Mod+R { switch-preset-column-width; }
+  Mod+Shift+R { switch-preset-window-height; }
+  Mod+C { center-column; }
+  Mod+Ctrl+C { center-visible-columns; }
+  Mod+Minus { set-column-width "-10%"; }
+  Mod+Equal { set-column-width "+10%"; }
+  Mod+Shift+Minus { set-window-height "-10%"; }
+  Mod+Shift+Equal { set-window-height "+10%"; }
+
+  // Workspaces and monitors
+  Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
+  Mod+WheelScrollUp cooldown-ms=150 { focus-workspace-up; }
+  Mod+Ctrl+WheelScrollDown cooldown-ms=150 { move-column-to-workspace-down; }
+  Mod+Ctrl+WheelScrollUp cooldown-ms=150 { move-column-to-workspace-up; }
+  Mod+1 { focus-workspace 1; }
+  Mod+2 { focus-workspace 2; }
+  Mod+3 { focus-workspace 3; }
+  Mod+4 { focus-workspace 4; }
+  Mod+5 { focus-workspace 5; }
+  Mod+6 { focus-workspace 6; }
+  Mod+7 { focus-workspace 7; }
+  Mod+8 { focus-workspace 8; }
+  Mod+9 { focus-workspace 9; }
+  Mod+Ctrl+1 { move-column-to-workspace 1; }
+  Mod+Ctrl+2 { move-column-to-workspace 2; }
+  Mod+Ctrl+3 { move-column-to-workspace 3; }
+  Mod+Ctrl+4 { move-column-to-workspace 4; }
+  Mod+Ctrl+5 { move-column-to-workspace 5; }
+  Mod+Ctrl+6 { move-column-to-workspace 6; }
+  Mod+Ctrl+7 { move-column-to-workspace 7; }
+  Mod+Ctrl+8 { move-column-to-workspace 8; }
+  Mod+Ctrl+9 { move-column-to-workspace 9; }
+  Mod+Tab { focus-workspace-previous; }
+  Mod+Shift+Left { focus-monitor-left; }
+  Mod+Shift+Right { focus-monitor-right; }
+  Mod+Shift+Up { focus-monitor-up; }
+  Mod+Shift+Down { focus-monitor-down; }
+  Mod+Shift+Ctrl+Left { move-column-to-monitor-left; }
+  Mod+Shift+Ctrl+Right { move-column-to-monitor-right; }
+  Mod+Shift+Ctrl+Up { move-column-to-monitor-up; }
+  Mod+Shift+Ctrl+Down { move-column-to-monitor-down; }
+
+  Print hotkey-overlay-title="Screenshot: Area" { screenshot; }
+  Ctrl+Print hotkey-overlay-title="Screenshot: Screen" { screenshot-screen; }
+  Alt+Print hotkey-overlay-title="Screenshot: Window" { screenshot-window; }
+  Mod+Shift+Q allow-inhibiting=false { toggle-keyboard-shortcuts-inhibit; }
+  Mod+Shift+P { power-off-monitors; }
+}

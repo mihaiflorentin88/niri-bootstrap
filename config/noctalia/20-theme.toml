@@ -1,0 +1,12 @@
+[theme]
+mode = "dark"
+source = "custom"
+custom_palette = "Dracula Neon"
+wallpaper_scheme = "m3-content"
+
+[theme.templates]
+builtin_ids = ["alacritty", "btop", "gtk3", "gtk4", "ghostty", "niri", "qt", "scroll"]
+community_ids = ["neovim"]
+
+[backdrop]
+blur_intensity = 0.18

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+
+PROJECT_NAME="niri-bootstrap"
+STATE_ROOT="${XDG_STATE_HOME:-$HOME/.local/state}/$PROJECT_NAME"
+DATA_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}/$PROJECT_NAME"
+CONFIG_ROOT="${XDG_CONFIG_HOME:-$HOME/.config}"
+MANIFEST_FILE="$STATE_ROOT/install-manifest.tsv"
+NO_COLOR="${NO_COLOR:-}"
+declare -ag SELECTED_COMPONENTS=()
+declare -ag INSTALLED_PACKAGES=()
+declare -ag DEPLOYED_PATHS=()
+
+color() {
+  local code="$1"; shift
+  if [[ -n "$NO_COLOR" || ! -t 1 ]]; then printf '%s\n' "$*"; else printf '\033[%sm%s\033[0m\n' "$code" "$*"; fi
+}
+info() { color '1;34' "==> $*"; }
+warn() { color '1;33' "warning: $*" >&2; }
+die() { color '1;31' "error: $*" >&2; exit 1; }
+
+run_cmd() {
+  if [[ "${DRY_RUN:-false}" == true ]]; then
+    printf '[dry-run]'; printf ' %q' "$@"; printf '\n'
+    return 0
+  fi
+  "$@"
+}
+
+run_root() {
+  if ((EUID == 0)); then run_cmd "$@"; else run_cmd sudo "$@"; fi
+}
+
+require_non_root() {
+  ((EUID != 0)) || die "Run as a regular user; the installer invokes sudo only for system changes."
+  [[ -n "${HOME:-}" && "$HOME" != "/" ]] || die "A valid user HOME is required."
+}
+
+component_selected() {
+  local wanted="$1" item
+  for item in "${SELECTED_COMPONENTS[@]}"; do [[ "$item" == "$wanted" ]] && return 0; done
+  return 1
+}
+
+normalize_components() {
+  local raw="$1" item
+  IFS=',' read -r -a SELECTED_COMPONENTS <<<"$raw"
+  ((${#SELECTED_COMPONENTS[@]})) || die "No components selected."
+  for item in "${SELECTED_COMPONENTS[@]}"; do
+    case "$item" in niri|noctalia|lazyvim|btop|extras) ;; *) die "Unknown component: $item" ;; esac
+  done
+}
+
+safe_mkdir() { run_cmd mkdir -p -- "$1"; }
+
+on_error() {
+  local line="$1" status="$2"
+  warn "Installation stopped at line $line (status $status). Existing files remain in backup set ${BACKUP_ID:-not-created}."
+}

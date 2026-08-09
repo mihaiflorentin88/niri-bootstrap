@@ -1,0 +1,41 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test tools
+        run: sudo apt-get update && sudo apt-get install -y bats ripgrep shellcheck
+      - name: Run tests
+        run: tests/run.sh
+
+  containers:
+    if: github.event_name == 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [debian, ubuntu, fedora, arch, opensuse, void]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run distro image
+        run: |
+          docker build -f tests/docker/Dockerfile.${{ matrix.distro }} -t niri-bootstrap-test .
+          docker run --rm niri-bootstrap-test
+
+  native-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Niri and Noctalia configuration
+        run: |
+          docker build -f tests/docker/Dockerfile.config -t niri-bootstrap-config-test .
+          docker run --rm niri-bootstrap-config-test

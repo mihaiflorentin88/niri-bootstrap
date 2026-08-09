@@ -1,0 +1,4 @@
+// Managed examples. Persistent toggle state lives in user/hot-rules.kdl.
+// include "./hot-rules/transparency.kdl"
+// include "./hot-rules/tablet.kdl"
+// include "./hot-rules/mass-screenshot.kdl"

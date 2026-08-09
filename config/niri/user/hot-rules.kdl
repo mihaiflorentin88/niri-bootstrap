@@ -1,0 +1,5 @@
+// User-owned optional rule toggles. This file is never replaced by updates.
+// Run ./scripts/toggle-rule.sh RULE from the repository checkout.
+// include "../cfg/hot-rules/transparency.kdl"
+// include "../cfg/hot-rules/tablet.kdl"
+// include "../cfg/hot-rules/mass-screenshot.kdl"

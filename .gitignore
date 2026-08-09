@@ -1,0 +1,6 @@
+.cache/
+build/
+result
+tests/.tmp/
+*.log
+*.tap

@@ -1,0 +1,25 @@
+[plugins]
+auto_update = true
+enabled = [
+  "nomadcxx/gamer-mode",
+  "blackbartblues/keymap",
+  "nightwatch75/todo",
+  "alexander/mimir",
+  "dotnetrob/cat",
+  "noctalia/bongocat",
+  "8bury/mini-docker",
+  "noctalia/notes",
+  "salemsayed/codexbar-meter",
+]
+
+[[plugins.source]]
+name = "official"
+kind = "git"
+location = "https://github.com/noctalia-dev/official-plugins"
+enabled = true
+
+[[plugins.source]]
+name = "community"
+kind = "git"
+location = "https://github.com/noctalia-dev/community-plugins"
+enabled = true

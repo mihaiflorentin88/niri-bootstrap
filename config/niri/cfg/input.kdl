@@ -1,0 +1,18 @@
+input {
+  keyboard {
+    repeat-delay 200
+    repeat-rate 45
+    xkb { layout "us"; options "compose:ralt"; }
+    numlock
+  }
+  touchpad { tap; }
+  mouse { accel-speed 0; accel-profile "flat"; }
+  warp-mouse-to-focus
+  workspace-auto-back-and-forth
+}
+
+gestures {
+  hot-corners {
+    off
+  }
+}

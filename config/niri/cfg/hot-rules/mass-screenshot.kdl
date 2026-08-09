@@ -1,0 +1,6 @@
+// Mod+Alt+C takes an area screenshot without saving it to disk.
+binds {
+  Mod+Alt+C hotkey-overlay-title="Screenshot: Area (no disk save)" {
+    spawn-sh "niri msg action screenshot -p false"
+  }
+}

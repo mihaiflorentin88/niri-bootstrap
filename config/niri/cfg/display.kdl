@@ -1,0 +1,2 @@
+// Portable default: niri chooses output modes and positions automatically.
+// Run `niri msg outputs` and add output blocks here for a fixed layout.

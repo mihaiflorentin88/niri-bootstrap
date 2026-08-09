@@ -1,0 +1,1 @@
+-- User-owned Neovim autocommands. This file is never replaced by updates.

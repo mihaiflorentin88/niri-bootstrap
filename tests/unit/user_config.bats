@@ -1,0 +1,62 @@
+#!/usr/bin/env bats
+
+setup() {
+  export PROJECT_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
+  export HOME="$BATS_TEST_TMPDIR/home"
+  export XDG_CONFIG_HOME="$HOME/.config"
+  export XDG_STATE_HOME="$HOME/.local/state"
+  mkdir -p "$XDG_CONFIG_HOME/niri/user"
+  printf 'custom-user-value\n' >"$XDG_CONFIG_HOME/niri/user/keybinds.kdl"
+  source "$PROJECT_ROOT/lib/common.sh"
+  source "$PROJECT_ROOT/lib/checks.sh"
+  source "$PROJECT_ROOT/lib/backup.sh"
+  source "$PROJECT_ROOT/lib/config.sh"
+  DRY_RUN=false
+  DISTRO_ID=test
+  create_backup_set update "unit-test update"
+}
+
+@test "managed update never replaces a Niri user file" {
+  update_component_config niri
+  run cat "$XDG_CONFIG_HOME/niri/user/keybinds.kdl"
+  [ "$status" -eq 0 ]
+  [ "$output" = "custom-user-value" ]
+}
+
+@test "backup metadata includes operation date and description" {
+  run grep -E '^(operation|created_at|description) = ' "$BACKUP_DIR/metadata.toml"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *'operation = "update"'* ]]
+  [[ "$output" == *'description = "unit-test update"'* ]]
+  run grep -E '^(Operation|Created|Description): ' "$BACKUP_DIR/DESCRIPTION.txt"
+  [ "$status" -eq 0 ]
+}
+
+@test "update backup includes the protected user layer once" {
+  SELECTED_COMPONENTS=(niri)
+  backup_selected_config_roots
+  backup_selected_config_roots
+  saved="$BACKUP_DIR/files/${XDG_CONFIG_HOME#/}/niri/user/keybinds.kdl"
+  [ "$(cat "$saved")" = "custom-user-value" ]
+  [ "$(awk -F '\t' -v path="$XDG_CONFIG_HOME/niri" '$2 == path { count++ } END { print count + 0 }' "$BACKUP_MANIFEST")" -eq 1 ]
+}
+
+@test "update recreates only a missing user template" {
+  rm "$XDG_CONFIG_HOME/niri/user/keybinds.kdl"
+  SELECTED_COMPONENTS=(niri)
+  update_selected_configs
+  [ -f "$XDG_CONFIG_HOME/niri/user/keybinds.kdl" ]
+}
+
+@test "optional rule toggles are stored in the protected user layer" {
+  update_component_config niri
+  ensure_user_owned_config niri
+  run "$PROJECT_ROOT/scripts/toggle-rule.sh" transparency
+  [ "$status" -eq 0 ]
+  run grep -Fx 'include "../cfg/hot-rules/transparency.kdl"' "$XDG_CONFIG_HOME/niri/user/hot-rules.kdl"
+  [ "$status" -eq 0 ]
+  run "$PROJECT_ROOT/scripts/toggle-rule.sh" transparency
+  [ "$status" -eq 0 ]
+  run grep -Fx '// include "../cfg/hot-rules/transparency.kdl"' "$XDG_CONFIG_HOME/niri/user/hot-rules.kdl"
+  [ "$status" -eq 0 ]
+}

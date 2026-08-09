@@ -1,0 +1,1 @@
+-- User-owned Neovim options. This file is never replaced by updates.

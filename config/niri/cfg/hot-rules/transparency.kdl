@@ -1,0 +1,4 @@
+window-rule {
+  match app-id=r#"^(Alacritty|foot|kitty)$"#
+  opacity 0.94
+}
