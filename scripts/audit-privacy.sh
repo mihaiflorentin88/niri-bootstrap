@@ -4,6 +4,7 @@ set -Eeuo pipefail
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly PROJECT_ROOT
 status=0
+allowed_repository_url='git@github.com:mihaiflorentin88/niri-bootstrap.git'
 patterns=(
   '/home/[A-Za-z0-9._-]+'
   'BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY'
@@ -13,7 +14,16 @@ patterns=(
 )
 
 for pattern in "${patterns[@]}"; do
-  if rg -n -i --hidden --glob '!.git/**' --glob '!assets/wallpapers/**' "$pattern" "$PROJECT_ROOT"; then status=1; fi
+  if [[ "$pattern" == '@[A-Za-z0-9._-]+\.[A-Za-z]{2,}' ]]; then
+    # The owner explicitly approved this public clone URL. Filter only that
+    # exact line; every other email-like match remains a failure.
+    if rg -n -i --hidden --glob '!.git/**' --glob '!assets/wallpapers/**' "$pattern" "$PROJECT_ROOT" \
+      | grep -Fv -- "$allowed_repository_url"; then
+      status=1
+    fi
+  elif rg -n -i --hidden --glob '!.git/**' --glob '!assets/wallpapers/**' "$pattern" "$PROJECT_ROOT"; then
+    status=1
+  fi
 done
 
 # Deliberately assembled so the prohibited source label is not stored verbatim in this repository.

@@ -2,4 +2,4 @@ FROM fedora:latest
 RUN dnf install -y neovim git ripgrep fd-find gcc make unzip
 WORKDIR /workspace
 COPY . .
-CMD ["bash", "tests/native-nvim.sh"]
+CMD ["bash", "tests/integration/nvim.sh"]

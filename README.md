@@ -12,14 +12,14 @@ The repository contains:
 - btop with a matching theme and portable defaults.
 - Distribution adapters, package checks, backups, restore/uninstall tools, privacy auditing, and container tests.
 
-No credentials, clipboard history, notes, hostnames, usernames, private addresses, fixed monitor identifiers, or personal paths are included.
+No credentials, clipboard history, notes, hostnames, local usernames, private addresses, fixed monitor identifiers, or personal paths are included. The public repository owner appears only where needed in the clone URL.
 
 ## Install
 
-Clone the repository and run the wizard as a regular user:
+Clone your fork or published copy and run the wizard as a regular user:
 
 ```bash
-git clone <repository-url> niri-bootstrap
+git clone git@github.com:mihaiflorentin88/niri-bootstrap.git
 cd niri-bootstrap
 ./install.sh
 ```
@@ -31,6 +31,8 @@ Preview without changes:
 ```bash
 ./install.sh --dry-run
 ```
+
+The install and update entrypoints first run `git pull --ff-only` and restart themselves when the checkout changes. Use `--no-self-update` for an intentional offline or pinned run.
 
 Automated installation:
 
@@ -46,6 +48,24 @@ Autologin is always opt-in:
 ```
 
 See [installation details](docs/install.md) and the [supported distribution matrix](docs/supported-distros.md).
+
+## Repository layout
+
+```text
+config/             Deployable Niri, Noctalia, LazyVim, and btop configuration
+assets/wallpapers/  Sanitized wallpaper collection
+lib/                Modules used by the install and update commands
+packages/           Native package maps by distribution family
+scripts/            Maintenance commands and official-source installers
+scripts/lib/        Helpers used only by the source installers
+nix/                NixOS and Home Manager modules
+docs/               Installation, distribution, troubleshooting, and keybind guides
+tests/unit/          Fast behavior and privacy tests
+tests/integration/   Native application configuration tests
+tests/docker/        Reproducible distribution test environments
+```
+
+The root contains only the public entrypoints (`install.sh`, `update.sh`, `verify.sh`, and `uninstall.sh`), project metadata, and the Nix flake.
 
 ## Update without losing customizations
 

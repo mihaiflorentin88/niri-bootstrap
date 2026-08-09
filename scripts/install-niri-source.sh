@@ -12,9 +12,9 @@ done
 run() { if [[ "$dry_run" == true ]]; then printf '[dry-run]'; printf ' %q' "$@"; printf '\n'; else "$@"; fi; }
 root() { if ((EUID == 0)); then run "$@"; else run sudo "$@"; fi; }
 
-script_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck disable=SC1091
-source "$script_root/lib/source-dependencies.sh"
+source "$script_dir/lib/source-dependencies.sh"
 
 case "$distro" in
   debian) install_source_dependencies "$distro" gcc clang cargo rustc git libudev-dev libgbm-dev libxkbcommon-dev libegl1-mesa-dev libwayland-dev libinput-dev libdbus-1-dev libsystemd-dev libseat-dev libpipewire-0.3-dev libpango1.0-dev libdisplay-info-dev ;;

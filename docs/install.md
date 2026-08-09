@@ -46,9 +46,10 @@ Noctalia GUI changes are stored separately in `~/.local/state/noctalia/settings.
 From the repository checkout:
 
 ```bash
-git pull --ff-only
 ./update.sh
 ```
+
+`install.sh` and `update.sh` automatically run `git pull --ff-only` when launched from a Git checkout with an upstream branch. If new commits arrive, the command restarts itself before loading installer modules. The pull fails safely instead of creating a merge or stashing local changes. Use `--no-self-update` for an intentional offline or pinned run; archives and checkouts without an upstream print a warning and continue.
 
 Use `--no-packages` to update only managed files and plugins, or `--components` to restrict the update.
 For automation, combine `--non-interactive --yes`; source or third-party repository fallbacks still fail closed unless explicitly accepted.

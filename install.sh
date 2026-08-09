@@ -3,6 +3,9 @@ set -Eeuo pipefail
 
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly PROJECT_ROOT
+# shellcheck disable=SC1091
+source "$PROJECT_ROOT/scripts/lib/self-update.sh"
+self_update_checkout "$PROJECT_ROOT" "$PROJECT_ROOT/install.sh" "$@"
 # shellcheck source=lib/common.sh
 source "$PROJECT_ROOT/lib/common.sh"
 source "$PROJECT_ROOT/lib/checks.sh"
@@ -26,6 +29,7 @@ Usage: ./install.sh [options]
 
 Options:
   --dry-run                 Print actions without changing the system
+  --no-self-update          Do not run git pull before starting
   --non-interactive         Do not prompt (existing configs are skipped)
   --yes                     Accept normal confirmations
   --components LIST         Comma-separated: niri,noctalia,lazyvim,btop,extras
@@ -40,6 +44,7 @@ parse_args() {
   while (($#)); do
     case "$1" in
       --dry-run) DRY_RUN=true ;;
+      --no-self-update) ;;
       --non-interactive) NON_INTERACTIVE=true; CONFLICT_POLICY="skip" ;;
       --yes) ASSUME_YES=true ;;
       --autologin) ENABLE_AUTOLOGIN=true ;;

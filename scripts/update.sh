@@ -3,6 +3,10 @@ set -Eeuo pipefail
 
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly PROJECT_ROOT
+# Support direct invocation as well as the root wrapper.
+# shellcheck disable=SC1091
+source "$PROJECT_ROOT/scripts/lib/self-update.sh"
+self_update_checkout "$PROJECT_ROOT" "$PROJECT_ROOT/scripts/update.sh" "$@"
 source "$PROJECT_ROOT/lib/common.sh"
 source "$PROJECT_ROOT/lib/checks.sh"
 source "$PROJECT_ROOT/lib/distro.sh"
@@ -21,12 +25,13 @@ COMPONENTS="niri,noctalia,lazyvim,btop"
 while (($#)); do
   case "$1" in
     --dry-run) DRY_RUN=true ;;
+    --no-self-update) ;;
     --non-interactive) NON_INTERACTIVE=true ;;
     --yes) ASSUME_YES=true ;;
     --components) shift; COMPONENTS="${1:?--components needs a value}" ;;
     --no-packages) NIRI_BOOTSTRAP_UPGRADE=false ;;
     -h|--help)
-      printf 'Usage: update.sh [--dry-run] [--non-interactive] [--yes] [--components LIST] [--no-packages]\n'
+      printf 'Usage: update.sh [--dry-run] [--no-self-update] [--non-interactive] [--yes] [--components LIST] [--no-packages]\n'
       exit 0
       ;;
     *) die "Unknown option: $1" ;;

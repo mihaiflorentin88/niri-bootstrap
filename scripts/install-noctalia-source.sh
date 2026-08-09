@@ -12,9 +12,9 @@ done
 run() { if [[ "$dry_run" == true ]]; then printf '[dry-run]'; printf ' %q' "$@"; printf '\n'; else "$@"; fi; }
 root() { if ((EUID == 0)); then run "$@"; else run sudo "$@"; fi; }
 
-script_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck disable=SC1091
-source "$script_root/lib/source-dependencies.sh"
+source "$script_dir/lib/source-dependencies.sh"
 
 case "$distro" in
   debian)

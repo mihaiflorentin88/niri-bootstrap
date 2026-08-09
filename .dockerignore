@@ -1,0 +1,7 @@
+.git
+.agents
+.codex
+
+# Binary wallpapers are deployed by the installer but are not needed by the
+# syntax, unit, privacy, or native configuration validation images.
+assets/wallpapers
