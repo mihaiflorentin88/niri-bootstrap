@@ -84,3 +84,17 @@ setup() {
   run grep -Fx '// include "../cfg/hot-rules/transparency.kdl"' "$XDG_CONFIG_HOME/niri/user/hot-rules.kdl"
   [ "$status" -eq 0 ]
 }
+
+@test "update removes an unchanged obsolete managed file after backing it up" {
+  obsolete="$XDG_CONFIG_HOME/niri/cfg/obsolete.kdl"
+  mkdir -p "$(dirname "$obsolete")"
+  printf 'obsolete-managed-value\n' >"$obsolete"
+  checksum="$(sha256sum "$obsolete" | awk '{print $1}')"
+  mkdir -p "$(dirname "$MANIFEST_FILE")"
+  printf 'version\t2\npath\t%s\tniri\t%s\n' "$obsolete" "$checksum" >"$MANIFEST_FILE"
+
+  update_component_config niri
+
+  [ ! -e "$obsolete" ]
+  [ -f "$BACKUP_DIR/files/${obsolete#/}" ]
+}

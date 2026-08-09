@@ -36,13 +36,13 @@ while IFS=$'\t' read -r kind original saved _mode _checksum; do
   [[ "$kind" == file || "$kind" == directory ]] || continue
   [[ -z "$component" || "$original" == *"$component"* ]] || continue
   case "$original" in
-    "$HOME"/*|/etc/gdm/*|/etc/gdm3/*|/etc/sddm.conf.d/*|/etc/greetd/*) ;;
+    "$HOME"/*|/etc/gdm/*|/etc/gdm3/*|/etc/sddm.conf.d/*|/etc/greetd/*|/usr/local/bin/niri-bootstrap-add-keybind|/usr/local/bin/create-steam-desktop-shortcuts) ;;
     *) warn "Refusing unexpected restore target: $original"; continue ;;
   esac
   [[ -e "$saved" || -L "$saved" ]] || { warn "Missing saved path: $saved"; continue; }
   backup_path "$original"
   if [[ "$DRY_RUN" == true ]]; then info "Would restore $original"; continue; fi
-  if [[ "$original" == /etc/* ]]; then
+  if [[ "$original" == /etc/* || "$original" == /usr/local/bin/* ]]; then
     run_root rm -rf -- "$original"
     run_root mkdir -p -- "$(dirname -- "$original")"
     run_root cp -a -- "$saved" "$original"

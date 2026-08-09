@@ -1,5 +1,5 @@
 FROM ghcr.io/void-linux/void-glibc:latest
-RUN xbps-install -Syu xbps && xbps-install -y bash bats findutils git ripgrep shellcheck
+RUN xbps-install -Syu xbps && xbps-install -y bash bats findutils git python3 ripgrep shellcheck
 WORKDIR /workspace
 COPY . .
 CMD ["bash", "tests/run.sh"]

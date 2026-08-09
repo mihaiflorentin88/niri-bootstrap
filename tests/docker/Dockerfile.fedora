@@ -1,5 +1,5 @@
 FROM fedora:latest
-RUN dnf install -y bash bats git ripgrep ShellCheck && dnf clean all
+RUN dnf install -y bash bats git python3 ripgrep ShellCheck && dnf clean all
 WORKDIR /workspace
 COPY . .
 CMD ["bash", "tests/run.sh"]

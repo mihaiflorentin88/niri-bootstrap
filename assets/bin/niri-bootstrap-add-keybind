@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Safely add a Niri binding to the bootstrap's protected user file."""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import uuid
+from pathlib import Path
+
+CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+STATE_HOME = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state"))
+NIRI_ROOT = CONFIG_HOME / "niri"
+USER_FILE = NIRI_ROOT / "user/keybinds.kdl"
+
+
+def run_picker(prompt: str, choices: list[str], freeform: bool = False) -> str:
+    if shutil.which("noctalia"):
+        data = "\n".join(choices) + ("\n" if choices else "")
+        result = subprocess.run(
+            ["noctalia", "dmenu", "-p", prompt], input=data, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
+        )
+        if result.returncode == 0:
+            value = result.stdout.rstrip("\n")
+            if value or freeform:
+                return value.split("\t", 1)[0]
+    if shutil.which("yad"):
+        if choices:
+            result = subprocess.run(
+                ["yad", "--list", f"--title={prompt}", "--column=Choice", "--search-column=1",
+                 "--width=850", "--height=650", *choices],
+                text=True, stdout=subprocess.PIPE, check=False,
+            )
+            return result.stdout.rstrip("\n|").split("|", 1)[0] if result.returncode == 0 else ""
+        result = subprocess.run(
+            ["yad", "--entry", f"--title={prompt}", f"--text={prompt}"],
+            text=True, stdout=subprocess.PIPE, check=False,
+        )
+        return result.stdout.rstrip("\n") if result.returncode == 0 else ""
+    if choices:
+        print(f"\n{prompt}")
+        for index, choice in enumerate(choices, 1):
+            print(f"{index:3}. {choice}")
+        raw = input("Selection number: ").strip()
+        return choices[int(raw) - 1].split("\t", 1)[0] if raw.isdigit() and 0 < int(raw) <= len(choices) else ""
+    return input(f"{prompt}: ").strip()
+
+
+def kdl_string(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ") + '"'
+
+
+def validate_chord(chord: str) -> str:
+    chord = chord.strip().replace(" ", "")
+    if not re.fullmatch(r"[A-Za-z0-9_.+-]+", chord) or "+" not in chord:
+        raise ValueError("Use a chord such as Mod+Shift+K with one ordinary key at the end.")
+    if chord.split("+")[-1] in {"Mod", "Super", "Ctrl", "Control", "Shift", "Alt"}:
+        raise ValueError("The chord must end in an ordinary XKB key name.")
+    return chord
+
+
+def command_catalog() -> list[dict[str, str]]:
+    candidates = list((STATE_HOME / "noctalia/plugins/materialized").glob("*/keymap/command_library.json"))
+    candidates += [Path(__file__).with_name("niri-bootstrap-command-library.json")]
+    for path in candidates:
+        try:
+            entries = json.loads(path.read_text(encoding="utf-8")).get("entries", [])
+            return [entry for entry in entries if entry.get("source") in {"niri", "noctalia"}]
+        except (OSError, ValueError, AttributeError):
+            continue
+    if shutil.which("niri"):
+        result = subprocess.run(
+            ["niri", "msg", "action", "--help"], text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
+        )
+        actions = re.findall(r"^  ([a-z][a-z0-9-]+)\s*$", result.stdout, re.M)
+        fallback = []
+        for action in actions:
+            detail = subprocess.run(
+                ["niri", "msg", "action", action, "--help"], text=True,
+                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=False,
+            ).stdout
+            usage = re.search(r"^Usage:\s+niri msg action \S+(.*)$", detail, re.M)
+            suffix = (usage.group(1).strip() if usage else "")
+            template = action + (" {{arguments}}" if suffix else "")
+            fallback.append({"id": f"niri/{action}", "source": "niri", "category": "runtime", "kind": "native", "template": template, "usage": action + ((" " + suffix) if suffix else "")})
+        return fallback
+    return []
+
+
+def desktop_apps() -> list[tuple[str, Path]]:
+    roots = [Path.home() / ".local/share/applications", Path("/usr/local/share/applications"), Path("/usr/share/applications")]
+    apps: dict[str, Path] = {}
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for path in root.glob("*.desktop"):
+            try:
+                text = path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            name = re.search(r"^Name=(.+)$", text, re.M)
+            hidden = re.search(r"^(NoDisplay|Hidden)=true$", text, re.M | re.I)
+            if name and not hidden:
+                apps.setdefault(name.group(1).strip(), path)
+    return sorted(apps.items(), key=lambda item: item[0].casefold())
+
+
+def fill_template(template: str) -> str:
+    for placeholder in dict.fromkeys(re.findall(r"{{([^{}]+)}}", template)):
+        value = run_picker(f"Value for {placeholder}", [], freeform=True)
+        if not value:
+            raise ValueError(f"A value is required for {placeholder}.")
+        template = template.replace("{{" + placeholder + "}}", value)
+    return template
+
+
+def choose_action() -> tuple[str, str]:
+    source = run_picker("What should the shortcut do?", ["Niri action", "Noctalia action", "Installed application", "Custom command"])
+    if source in {"Niri action", "Noctalia action"}:
+        wanted = source.split()[0].lower()
+        entries = [entry for entry in command_catalog() if entry.get("source") == wanted]
+        labels = [f"{entry.get('usage', entry['id'])}\t{entry.get('category', '')}" for entry in entries]
+        selected = run_picker(f"Select a {source}", labels)
+        entry = next((entry for entry in entries if entry.get("usage", entry["id"]) == selected), None)
+        if not entry:
+            raise ValueError("No action was selected.")
+        action = fill_template(str(entry["template"]))
+        return (action + ";", "native") if wanted == "niri" else (action, "shell")
+    if source == "Installed application":
+        apps = desktop_apps()
+        selected = run_picker("Select an application", [f"{name}\t{path}" for name, path in apps])
+        path = next((path for name, path in apps if name == selected), None)
+        if path is None:
+            raise ValueError("No application was selected.")
+        return f"gio launch {shlex_quote(str(path))}", "shell"
+    if source == "Custom command":
+        command = run_picker("Enter the command (it will not be run now)", [], freeform=True)
+        if not command:
+            raise ValueError("The custom command cannot be empty.")
+        return command, "shell"
+    raise ValueError("No action type was selected.")
+
+
+def shlex_quote(value: str) -> str:
+    return "'" + value.replace("'", "'\"'\"'") + "'"
+
+
+def find_conflict(chord: str) -> Path | None:
+    pattern = re.compile(r"^\s*" + re.escape(chord) + r"(?:\s|\{)", re.I)
+    for path in NIRI_ROOT.rglob("*.kdl"):
+        try:
+            if any(pattern.search(line) for line in path.read_text(encoding="utf-8", errors="replace").splitlines()):
+                return path
+        except OSError:
+            continue
+    return None
+
+
+def backup_user_file(description: str) -> Path:
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    root = STATE_HOME / "niri-bootstrap/backups" / f"{stamp}-{os.getpid()}"
+    target = root / "files" / str(USER_FILE).lstrip("/")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if USER_FILE.exists():
+        shutil.copy2(USER_FILE, target)
+    created = dt.datetime.now().astimezone().isoformat()
+    (root / "metadata.toml").write_text(
+        f'operation = "custom-keybind"\ncreated_at = "{created}"\ndescription = {json.dumps(description)}\n', encoding="utf-8"
+    )
+    (root / "DESCRIPTION.txt").write_text(
+        f"Niri Bootstrap backup\nOperation: custom-keybind\nCreated: {created}\nDescription: {description}\n", encoding="utf-8"
+    )
+    checksum = "unavailable"
+    if target.exists():
+        import hashlib
+        checksum = hashlib.sha256(target.read_bytes()).hexdigest()
+    (root / "manifest.tsv").write_text(
+        "kind\toriginal\tbackup\tmode\tchecksum\n"
+        + (f"file\t{USER_FILE}\t{target}\t{USER_FILE.stat().st_mode & 0o777:o}\t{checksum}\n" if target.exists() else ""),
+        encoding="utf-8",
+    )
+    return target
+
+
+def install_binding(chord: str, description: str, action: str, kind: str, dry_run: bool) -> None:
+    conflict = find_conflict(chord)
+    if conflict:
+        raise ValueError(f"{chord} is already defined in {conflict}; no file was changed.")
+    body = action if kind == "native" else f"spawn-sh {kdl_string(action)};"
+    marker = uuid.uuid4().hex
+    addition = (
+        f"\n// niri-bootstrap-custom-keybind:{marker}\n"
+        "binds {\n"
+        f"  {chord} repeat=false hotkey-overlay-title={kdl_string('Custom: ' + description)} {{ {body} }}\n"
+        "}\n"
+    )
+    if dry_run:
+        print(addition)
+        return
+    USER_FILE.parent.mkdir(parents=True, exist_ok=True)
+    old = USER_FILE.read_text(encoding="utf-8") if USER_FILE.exists() else "// User-owned keybinds.\n"
+    backup = backup_user_file(f"Before adding custom keybind {chord}: {description}")
+    fd, temporary = tempfile.mkstemp(prefix=".keybinds.", dir=USER_FILE.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(old.rstrip() + "\n" + addition)
+        os.replace(temporary, USER_FILE)
+        result = subprocess.run(["niri", "validate", "-c", str(NIRI_ROOT / "config.kdl")], check=False)
+        if result.returncode != 0:
+            if backup.exists(): shutil.copy2(backup, USER_FILE)
+            else: USER_FILE.unlink(missing_ok=True)
+            raise ValueError("Niri rejected the binding; the previous file was restored.")
+        subprocess.run(["niri", "msg", "action", "load-config-file"], check=False)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--chord")
+    parser.add_argument("--description")
+    parser.add_argument("--command", help="Custom shell command; bypasses the interactive action picker.")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    try:
+        chord = validate_chord(args.chord or run_picker("Keybind, for example Mod+Shift+K", [], freeform=True))
+        description = args.description or run_picker("Describe this shortcut", [], freeform=True)
+        if not description:
+            raise ValueError("A description is required.")
+        action, kind = (args.command, "shell") if args.command is not None else choose_action()
+        install_binding(chord, description, action, kind, args.dry_run)
+        print(f"Added {chord}: {description}")
+        return 0
+    except (ValueError, OSError) as error:
+        print(f"Could not add keybind: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

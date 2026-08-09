@@ -16,22 +16,85 @@ ui_welcome() {
   else info "Niri Bootstrap for $DISTRO_ID $DISTRO_VERSION"; fi
 }
 
-ui_choose_components() {
-  if [[ "$UI_BACKEND" == dialog ]]; then
-    dialog --stdout --title "Components" --checklist "Choose what to install" 18 74 8 \
-      niri "Scrolling Wayland compositor" on noctalia "Noctalia v5 desktop shell" on \
-      lazyvim "Neovim with the bundled LazyVim config" on btop "btop and Noctalia theme" on \
-      extras "Optional desktop integration tools" off | tr -d '"' | tr ' ' ','
-  elif [[ "$UI_BACKEND" == whiptail ]]; then
-    whiptail --title "Components" --checklist "Choose what to install" 18 74 8 \
-      niri "Scrolling Wayland compositor" ON noctalia "Noctalia v5 desktop shell" ON \
-      lazyvim "Neovim with the bundled LazyVim config" ON btop "btop and Noctalia theme" ON \
-      extras "Optional desktop integration tools" OFF 3>&1 1>&2 2>&3 | tr -d '"' | tr ' ' ','
-  else
-    printf '%s' "Components [niri,noctalia,lazyvim,btop]: " >&2
-    read -r answer
-    printf '%s\n' "${answer:-niri,noctalia,lazyvim,btop}"
+ui_checklist() {
+  local title="$1" prompt="$2" defaults="$3"; shift 3
+  local -a entries=("$@") args=()
+  local id description state answer item
+  if [[ "$UI_BACKEND" == dialog || "$UI_BACKEND" == whiptail ]]; then
+    args+=(__all__ "Select all" off __none__ "Clear all" off)
+    while ((${#entries[@]})); do
+      id="${entries[0]}"; description="${entries[1]}"; entries=("${entries[@]:2}")
+      state=off
+      [[ ",$defaults," == *",$id,"* ]] && state=on
+      [[ "$UI_BACKEND" == whiptail ]] && state="${state^^}"
+      args+=("$id" "$description" "$state")
+    done
+    if [[ "$UI_BACKEND" == dialog ]]; then
+      answer="$(dialog --stdout --title "$title" --checklist "$prompt" 22 88 14 "${args[@]}")" || return 1
+    else
+      answer="$(whiptail --title "$title" --checklist "$prompt" 22 88 14 "${args[@]}" 3>&1 1>&2 2>&3)" || return 1
+    fi
+    answer="$(tr -d '"' <<<"$answer")"
+    if [[ " $answer " == *" __none__ "* ]]; then printf '\n'; return; fi
+    if [[ " $answer " == *" __all__ "* ]]; then
+      entries=("$@")
+      local -a ids=()
+      while ((${#entries[@]})); do ids+=("${entries[0]}"); entries=("${entries[@]:2}"); done
+      array_to_csv "${ids[@]}"; printf '\n'; return
+    fi
+    answer="${answer// /,}"
+    answer="${answer//__all__,/}"; answer="${answer//,__all__/}"; answer="${answer//__all__/}"
+    printf '%s\n' "$answer"
+    return
   fi
+
+  printf '%s\n' "$title — $prompt" >&2
+  entries=("$@")
+  while ((${#entries[@]})); do
+    printf '  %-22s %s\n' "${entries[0]}" "${entries[1]}" >&2
+    entries=("${entries[@]:2}")
+  done
+  printf 'Enter comma-separated ids, "all", or "none" [%s]: ' "$defaults" >&2
+  read -r answer
+  answer="${answer:-$defaults}"
+  if [[ "$answer" == all ]]; then
+    entries=("$@")
+    local -a ids=()
+    while ((${#entries[@]})); do ids+=("${entries[0]}"); entries=("${entries[@]:2}"); done
+    array_to_csv "${ids[@]}"; printf '\n'
+  elif [[ "$answer" == none ]]; then printf '\n'
+  else printf '%s\n' "$answer"
+  fi
+}
+
+ui_choose_components() {
+  local defaults="${1:-niri,noctalia,lazyvim,btop}"
+  ui_checklist "Components" "Choose components" "$defaults" \
+    niri "Scrolling Wayland compositor" noctalia "Noctalia v5 desktop shell" \
+    lazyvim "Neovim with the bundled LazyVim config" btop "btop and its theme"
+}
+
+ui_choose_features() {
+  local defaults="${1:-}"
+  ui_checklist "Optional features" "Select each feature independently" "$defaults" \
+    extras "Desktop integration utilities" wallpapers "Bundled wallpaper collection" \
+    keybind-creator "Launcher-accessible custom keybind creator" \
+    steam-shortcuts "Steam desktop-shortcut generator" autologin "Automatic Niri login (security confirmation follows)"
+}
+
+ui_choose_plugins() {
+  local defaults="${1:-}"
+  ui_checklist "Noctalia plugins" "Select plugins individually" "$defaults" \
+    nomadcxx/gamer-mode "Gamer Mode" blackbartblues/keymap "Keymap" nightwatch75/todo "To Do" \
+    alexander/mimir "Mimir" dotnetrob/cat "Cat" noctalia/bongocat "Bongo Cat" \
+    8bury/mini-docker "Mini Docker" noctalia/notes "Notes" salemsayed/codexbar-meter "CodexBar Meter"
+}
+
+ui_choose_update_tasks() {
+  local defaults="${1:-}"
+  ui_checklist "Optional updates" "Managed configuration is always refreshed; select additional updates" "$defaults" \
+    packages "Upgrade selected component packages" noctalia-plugins "Update selected Noctalia plugins" \
+    lazyvim-plugins "Synchronize LazyVim plugins"
 }
 
 ui_choose_autologin() {
@@ -41,6 +104,21 @@ ui_choose_autologin() {
   elif [[ "$UI_BACKEND" == whiptail ]]; then whiptail --title "Autologin" --yesno "Offer autologin setup? It weakens physical-login security and is disabled by default." 10 70 && printf true || printf false
   else
     printf '%s' "Configure autologin? [y/N] " >&2; read -r answer; [[ "$answer" =~ ^[Yy]$ ]] && printf true || printf false
+  fi
+}
+
+ui_choose_autologin_action() {
+  local current="${1:-disabled}" answer
+  if [[ "$UI_BACKEND" == dialog ]]; then
+    dialog --stdout --title "Autologin" --menu "Current state: $current" 14 72 4 \
+      keep "Leave autologin unchanged" enable "Enable Niri autologin" disable "Disable bootstrap autologin"
+  elif [[ "$UI_BACKEND" == whiptail ]]; then
+    whiptail --title "Autologin" --menu "Current state: $current" 14 72 4 \
+      keep "Leave autologin unchanged" enable "Enable Niri autologin" disable "Disable bootstrap autologin" 3>&1 1>&2 2>&3
+  else
+    printf 'Autologin [keep/enable/disable] (current: %s) [keep]: ' "$current" >&2
+    read -r answer
+    printf '%s\n' "${answer:-keep}"
   fi
 }
 

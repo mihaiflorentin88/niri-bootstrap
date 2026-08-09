@@ -9,6 +9,8 @@ NO_COLOR="${NO_COLOR:-}"
 declare -ag SELECTED_COMPONENTS=()
 declare -ag INSTALLED_PACKAGES=()
 declare -ag DEPLOYED_PATHS=()
+declare -Ag DEPLOYED_OWNERS=()
+declare -Ag REMOVED_MANAGED_PATHS=()
 
 color() {
   local code="$1"; shift
@@ -51,6 +53,12 @@ normalize_components() {
 }
 
 safe_mkdir() { run_cmd mkdir -p -- "$1"; }
+
+record_deployed_path() {
+  local path="$1" owner="${2:-assets}"
+  DEPLOYED_PATHS+=("$path")
+  DEPLOYED_OWNERS["$path"]="$owner"
+}
 
 on_error() {
   local line="$1" status="$2"

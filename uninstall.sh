@@ -1,22 +1,36 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-state_root="${XDG_STATE_HOME:-$HOME/.local/state}/niri-bootstrap"
-manifest="$state_root/install-manifest.tsv"
-[[ -f "$manifest" ]] || { printf 'No installation manifest found. Nothing was removed.\n'; exit 0; }
+PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+source "$PROJECT_ROOT/lib/common.sh"
+source "$PROJECT_ROOT/lib/backup.sh"
 
-printf 'This removes only managed files recorded by Niri Bootstrap. User-owned files remain. Continue? [y/N] '
+DRY_RUN=false
+DISTRO_ID=unknown
+require_non_root
+[[ -f "$MANIFEST_FILE" ]] || { printf 'No installation manifest found. Nothing was removed.\n'; exit 0; }
+
+printf 'This backs up and removes only manifest-owned files. Packages and user files remain. Continue? [y/N] '
 read -r answer
 [[ "$answer" =~ ^[Yy]$ ]] || exit 0
+
+create_backup_set uninstall "Safety backup created immediately before removing all bootstrap-managed files"
+backup_install_manifest="$MANIFEST_FILE"
+backup_path "$backup_install_manifest"
 
 while IFS=$'\t' read -r kind value _extra; do
   [[ "$kind" == path ]] || continue
   case "$value" in
     "$HOME"/.config/niri/user/*|"$HOME"/.config/noctalia/90-user.toml|"$HOME"/.config/nvim/lua/user/*|"$HOME"/.config/btop/btop.conf|"$HOME"/.config/btop/btop.user.conf) continue ;;
-    "$HOME"/*) [[ -f "$value" || -L "$value" ]] && rm -f -- "$value" ;;
+    "$HOME"/*)
+      if [[ -f "$value" || -L "$value" ]]; then backup_path "$value"; rm -f -- "$value"; fi
+      ;;
+    /usr/local/bin/niri-bootstrap-add-keybind|/usr/local/bin/create-steam-desktop-shortcuts)
+      if [[ -f "$value" || -L "$value" ]]; then backup_path "$value"; run_root rm -f -- "$value"; fi
+      ;;
     *) printf 'Skipped unexpected manifest path: %s\n' "$value" >&2 ;;
   esac
-done <"$manifest"
+done <"$MANIFEST_FILE"
 
-printf 'Managed configuration files removed. Packages and user configuration were left installed.\n'
-printf 'Use scripts/list-backups.sh and scripts/restore-backup.sh to restore a backup.\n'
+printf 'Managed files removed. Packages, generated Steam launchers, and user configuration remain.\n'
+printf 'Recovery backup: %s\n' "$BACKUP_ID"

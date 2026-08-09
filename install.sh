@@ -8,13 +8,16 @@ source "$PROJECT_ROOT/scripts/lib/self-update.sh"
 self_update_checkout "$PROJECT_ROOT" "$PROJECT_ROOT/install.sh" "$@"
 # shellcheck source=lib/common.sh
 source "$PROJECT_ROOT/lib/common.sh"
+source "$PROJECT_ROOT/lib/state.sh"
 source "$PROJECT_ROOT/lib/checks.sh"
 source "$PROJECT_ROOT/lib/distro.sh"
 source "$PROJECT_ROOT/lib/ui.sh"
 source "$PROJECT_ROOT/lib/backup.sh"
 source "$PROJECT_ROOT/lib/packages.sh"
 source "$PROJECT_ROOT/lib/config.sh"
+source "$PROJECT_ROOT/lib/features.sh"
 source "$PROJECT_ROOT/lib/autologin.sh"
+source "$PROJECT_ROOT/lib/workflow.sh"
 
 DRY_RUN=false
 NON_INTERACTIVE=false
@@ -22,6 +25,10 @@ ASSUME_YES=false
 ENABLE_AUTOLOGIN=false
 CONFLICT_POLICY="ask"
 COMPONENTS=""
+FEATURES=""
+PLUGINS=""
+UPDATES=""
+AUTOLOGIN_REQUEST=keep
 
 usage() {
   cat <<'EOF'
@@ -32,12 +39,17 @@ Options:
   --no-self-update          Do not run git pull before starting
   --non-interactive         Do not prompt (existing configs are skipped)
   --yes                     Accept normal confirmations
-  --components LIST         Comma-separated: niri,noctalia,lazyvim,btop,extras
+  --components LIST         Comma-separated: niri,noctalia,lazyvim,btop
+  --features LIST           Comma-separated optional feature ids
+  --plugins LIST            Comma-separated Noctalia plugin ids
+  --updates LIST            Optional update tasks
+  --select-all              Select every component, feature, and plugin
   --autologin               Offer display-manager autologin configuration
   --conflict POLICY         ask,skip,replace (default: ask)
   --no-color                Disable colored output
   -h, --help                Show this help
 EOF
+  print_selection_help
 }
 
 parse_args() {
@@ -47,7 +59,14 @@ parse_args() {
       --no-self-update) ;;
       --non-interactive) NON_INTERACTIVE=true; CONFLICT_POLICY="skip" ;;
       --yes) ASSUME_YES=true ;;
-      --autologin) ENABLE_AUTOLOGIN=true ;;
+      --autologin) ENABLE_AUTOLOGIN=true; AUTOLOGIN_REQUEST=enable ;;
+      --features) shift; [[ $# -gt 0 ]] || die "--features needs a value"; FEATURES="$1" ;;
+      --plugins) shift; [[ $# -gt 0 ]] || die "--plugins needs a value"; PLUGINS="$1" ;;
+      --updates) shift; [[ $# -gt 0 ]] || die "--updates needs a value"; UPDATES="$1" ;;
+      --select-all)
+        COMPONENTS="${ALL_COMPONENTS// /,}"; FEATURES="${ALL_FEATURES// /,},autologin"
+        PLUGINS="${ALL_PLUGINS// /,}"; UPDATES="${ALL_UPDATE_TASKS// /,}"
+        ;;
       --no-color) NO_COLOR=1 ;;
       --components) shift; [[ $# -gt 0 ]] || die "--components needs a value"; COMPONENTS="$1" ;;
       --conflict) shift; [[ $# -gt 0 ]] || die "--conflict needs a value"; CONFLICT_POLICY="$1" ;;
@@ -68,26 +87,18 @@ main() {
   check_network_tools
 
   ui_welcome
-  if [[ -z "$COMPONENTS" ]]; then
-    COMPONENTS="$(ui_choose_components)"
-  fi
-  normalize_components "$COMPONENTS"
-
-  if [[ "$NON_INTERACTIVE" == false ]]; then
-    ENABLE_AUTOLOGIN="$(ui_choose_autologin "$ENABLE_AUTOLOGIN")"
-  fi
+  prepare_selections install
 
   create_backup_set "clean-install" "Initial installation or explicit reinstall of selected components"
+  backup_install_state
   install_selected_packages
   deploy_selected_configs
   configure_selected_services
-  install_noctalia_plugins_if_selected
-
-  if [[ "$ENABLE_AUTOLOGIN" == true ]]; then
-    configure_autologin
-  fi
+  install_selected_features
+  apply_autologin_selection
 
   write_install_manifest
+  commit_install_state install
   reload_selected_configuration
   ui_summary
 }

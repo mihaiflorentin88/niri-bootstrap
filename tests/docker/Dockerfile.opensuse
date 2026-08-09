@@ -1,5 +1,5 @@
 FROM opensuse/tumbleweed:latest
-RUN zypper --non-interactive install bash bats findutils git ripgrep ShellCheck
+RUN zypper --non-interactive install bash bats findutils git python3 ripgrep ShellCheck
 WORKDIR /workspace
 COPY . .
 CMD ["bash", "tests/run.sh"]

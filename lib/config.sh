@@ -22,7 +22,7 @@ deploy_tree() {
   while IFS= read -r -d '' relative; do
     relative="${relative#./}"
     is_user_owned_config "$component" "$relative" && continue
-    DEPLOYED_PATHS+=("$target/$relative")
+    record_deployed_path "$target/$relative" "$component"
   done < <(cd "$source" && find . -type f -print0)
 }
 
@@ -35,9 +35,7 @@ deploy_selected_configs() {
   component_selected noctalia && deploy_tree "$PROJECT_ROOT/config/noctalia" "$CONFIG_ROOT/noctalia" noctalia
   component_selected lazyvim && deploy_tree "$PROJECT_ROOT/config/nvim" "$CONFIG_ROOT/nvim" nvim
   component_selected btop && deploy_tree "$PROJECT_ROOT/config/btop" "$CONFIG_ROOT/btop" btop
-  if component_selected noctalia; then
-    deploy_tree "$PROJECT_ROOT/assets/wallpapers" "$DATA_ROOT/wallpapers" assets
-  fi
+  return 0
 }
 
 is_user_owned_config() {
@@ -71,8 +69,36 @@ update_component_config() {
       mkdir -p -- "$(dirname -- "$destination")"
       cp -a -- "$source/$relative" "$destination"
     fi
-    DEPLOYED_PATHS+=("$destination")
+    record_deployed_path "$destination" "$component"
   done < <(cd "$source" && find . -type f -print0)
+  remove_stale_component_files "$component" "$target" "$source"
+}
+
+remove_stale_component_files() {
+  local component="$1" target="$2" source="$3"
+  [[ -f "$MANIFEST_FILE" ]] || return 0
+  local kind path owner checksum relative current_checksum
+  while IFS=$'\t' read -r kind path owner checksum _rest; do
+    [[ "$kind" == path && "$path" == "$target/"* ]] || continue
+    relative="${path#"$target/"}"
+    [[ -n "$relative" && ! -e "$source/$relative" ]] || continue
+    is_user_owned_config "$component" "$relative" && continue
+    [[ -e "$path" || -L "$path" ]] || { REMOVED_MANAGED_PATHS["$path"]=1; continue; }
+    if [[ -n "$checksum" && "$checksum" != directory && -f "$path" ]]; then
+      current_checksum="$(sha256sum -- "$path" | awk '{print $1}')"
+      if [[ "$current_checksum" != "$checksum" ]]; then
+        warn "Preserving modified obsolete managed file: $path"
+        continue
+      fi
+    elif [[ -z "$checksum" ]]; then
+      warn "Preserving obsolete file from a legacy manifest because its ownership checksum is unavailable: $path"
+      continue
+    fi
+    backup_path "$path"
+    run_cmd rm -f -- "$path"
+    REMOVED_MANAGED_PATHS["$path"]=1
+    info "Removed obsolete managed file: $path"
+  done <"$MANIFEST_FILE"
 }
 
 update_selected_configs() {
@@ -103,7 +129,7 @@ backup_selected_config_roots() {
 
 update_supporting_assets() {
   component_selected noctalia || return 0
-  deploy_tree "$PROJECT_ROOT/assets/wallpapers" "$DATA_ROOT/wallpapers" assets
+  feature_selected wallpapers && install_wallpapers_feature
 }
 
 ensure_user_owned_config() {
@@ -128,7 +154,7 @@ deploy_nixos_example() {
   local target="$PWD/niri-bootstrap-nixos.nix"
   [[ -e "$target" ]] && { warn "$target already exists; leaving it untouched."; return; }
   if [[ "$DRY_RUN" == false ]]; then cp -- "$PROJECT_ROOT/nix/module.nix" "$target"; fi
-  DEPLOYED_PATHS+=("$target")
+  record_deployed_path "$target" nixos
   info "Generated $target; import it from your NixOS/Home Manager configuration."
 }
 
@@ -140,6 +166,7 @@ install_noctalia_plugins_if_selected() {
 
 update_lazyvim_plugins_if_selected() {
   component_selected lazyvim || return 0
+  update_task_selected lazyvim-plugins || return 0
   if [[ "$DRY_RUN" == true ]]; then
     info "Would synchronize LazyVim plugins to their current revisions"
     return
@@ -172,7 +199,7 @@ reload_selected_configuration() {
     fi
   fi
 
-  if ((${#INSTALLED_PACKAGES[@]})) || [[ "${ENABLE_AUTOLOGIN:-false}" == true ]] || [[ "$reload_failed" == true ]]; then
+  if ((${#INSTALLED_PACKAGES[@]})) || [[ "${AUTOLOGIN_ACTION:-keep}" != keep ]] || [[ "$reload_failed" == true ]]; then
     warn "A system reboot might be required for updated packages, portals, services, or login-session changes to take full effect."
   else
     info "The running configuration was refreshed; a system reboot is not normally required."

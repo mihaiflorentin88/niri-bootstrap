@@ -65,7 +65,7 @@ tests/integration/   Native application configuration tests
 tests/docker/        Reproducible distribution test environments
 ```
 
-The root contains only the public entrypoints (`install.sh`, `update.sh`, `verify.sh`, and `uninstall.sh`), project metadata, and the Nix flake.
+The root contains only the public entrypoints (`install.sh`, `update.sh`, `customize.sh`, `verify.sh`, and `uninstall.sh`), project metadata, and the Nix flake.
 
 ## Update without losing customizations
 
@@ -82,7 +82,33 @@ Updates refresh package metadata, upgrade selected components, update managed co
 - `~/.config/nvim/lua/user/*.lua`
 - `~/.config/btop/btop.conf` and `btop.user.conf`
 
-Every clean install, update, and restore operation creates a timestamped backup with machine-readable `metadata.toml` and a plain-language `DESCRIPTION.txt` containing the operation, date, and description.
+Every install, update, customization, restore, uninstall, and custom-keybind write creates a timestamped backup before the first mutation. Each backup has machine-readable `metadata.toml`, a restore manifest, and a plain-language `DESCRIPTION.txt` containing the operation, date, and description.
+
+The updater starts from the components recorded on the machine. It always installs new managed files, refreshes changed managed files, and retires unchanged obsolete managed files for the components selected in the update wizard. Unchecking an installed component skips it for that run; it does not remove it.
+
+## Customize after installation
+
+Run the complete post-install wizard:
+
+```bash
+./customize.sh
+```
+
+Unlike the updater, this is a desired-state screen: checking an item adds or refreshes it, while unchecking it removes bootstrap-managed configuration and integration files. Packages and protected user files remain. Every checklist includes **Select all** and **Clear all**; selecting all features requests autologin but still shows the dedicated security confirmation.
+
+Optional features are individually described in the wizard:
+
+| Option | Description |
+|---|---|
+| Desktop extras | Clipboard, notification, dialog, and XDG integration utilities |
+| Wallpapers | Install the bundled wallpaper collection |
+| Custom keybind creator | Adds `Mod+Space` → **Add custom keybind** and writes only to the protected Niri user file |
+| Steam shortcuts | Installs `/usr/local/bin/create-steam-desktop-shortcuts` and scans once for missing game launchers |
+| Autologin | Enables passwordless Niri login after a separate physical-security confirmation |
+| Individual Noctalia plugins | Enables only the plugins selected on the plugin page |
+| Package upgrades | Updates selected component packages; on Arch this may require a full system upgrade |
+| Noctalia plugin updates | Refreshes the selected plugin sources and hot-reloads compatible plugins |
+| LazyVim plugin sync | Resolves and synchronizes current LazyVim plugin revisions |
 
 ```bash
 ./scripts/list-backups.sh
@@ -111,11 +137,13 @@ The bootstrap enables the current plugin selection from Noctalia's official and 
 - Notes
 - CodexBar Meter
 
-Plugins are fetched from their source repositories at first Noctalia start and auto-update thereafter. Run `./scripts/install-noctalia-plugins.sh` while Noctalia is running to force an update and report compatibility or dependency errors.
+Newly selected plugins are fetched from their latest source revision. Later updates are explicit: select **Noctalia plugin updates** in `update.sh` or `customize.sh`, or run `./scripts/install-noctalia-plugins.sh` while Noctalia is active. This avoids silently updating every optional plugin together.
 
 ## Keybinds
 
 The primary modifier is `Super` (shown as `Mod` in Niri):
+
+> **Start here:** Press **`Mod+Shift+?`** at any time to open the searchable keybind menu. Type an application, action, or key to filter the complete shortcut list instantly.
 
 | Keys | Action |
 |---|---|
@@ -137,10 +165,12 @@ The primary modifier is `Super` (shown as `Mod` in Niri):
 | `Mod+F` | Maximize column |
 | `Mod+Shift+F` | Fullscreen window |
 | `Print` | Area screenshot |
-| `Mod+Shift+/` | Searchable keybind menu |
-| `Mod+Ctrl+Shift+/` | Built-in Niri keybind overlay |
+| **`Mod+Shift+?`** | **Open the searchable keybind menu** |
+| `Mod+Ctrl+Shift+?` | Built-in Niri keybind overlay |
 
 See [the complete keybind guide](docs/keybinds.md).
+
+When the optional creator is installed, open `Mod+Space` and search for **Add custom keybind**. It offers Niri actions, Noctalia commands, installed applications, and a custom-command option. Successful entries are backed up and saved in `~/.config/niri/user/keybinds.kdl`, which install and update never replace.
 
 ## Security and privacy
 

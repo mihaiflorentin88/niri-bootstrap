@@ -13,14 +13,14 @@ Before any package installation transaction, the bootstrap queries the native pa
 
 ## Wizard flow
 
-The wizard detects the distribution and presents component checkboxes. `dialog` or `whiptail` provides the full-screen interface when available; a plain terminal fallback is always available.
+The wizard detects the distribution and presents described checkbox pages for components, optional features, Noctalia plugins, and optional update tasks. Every page includes **Select all** and **Clear all**. `dialog` or `whiptail` provides the full-screen interface when available; a plain terminal fallback accepts comma-separated ids plus `all` and `none`.
 
 For each selected component it:
 
 1. Checks whether every package is already installed.
 2. Refreshes package metadata and installs only missing packages, or upgrades them during `./update.sh`.
 3. Offers official source builds when a compatible native Niri or Noctalia v5 package is unavailable.
-4. Creates a described backup before replacing configuration.
+4. Creates a dated, described backup before adding, replacing, or removing anything.
 5. Deploys managed configuration and creates the user-owned layer.
 6. Enables relevant services and prepares Noctalia’s declarative plugin list.
 
@@ -51,20 +51,44 @@ From the repository checkout:
 
 `install.sh` and `update.sh` automatically run `git pull --ff-only` when launched from a Git checkout with an upstream branch. If new commits arrive, the command restarts itself before loading installer modules. The pull fails safely instead of creating a merge or stashing local changes. Use `--no-self-update` for an intentional offline or pinned run; archives and checkouts without an upstream print a warning and continue.
 
-Use `--no-packages` to update only managed files and plugins, or `--components` to restrict the update.
+Use `--no-packages` to suppress package upgrades, or use `--components`, `--features`, `--plugins`, and `--updates` to restrict an automated run. `--select-all` selects every checkbox, including autologin; autologin still requires confirmation. `--autologin keep|enable|disable` controls it explicitly on update/customize.
 For automation, combine `--non-interactive --yes`; source or third-party repository fallbacks still fail closed unless explicitly accepted.
 
-The updater never writes existing protected user files. If one is missing, it recreates the empty starter template so managed includes remain valid. Before updating it backs up each selected configuration root—including its user layer—and records the update operation, ISO timestamp, and human-readable description in `metadata.toml` and `DESCRIPTION.txt`.
+The updater reads the installed selection state rather than assuming every component. For selected components it installs newly added repository files, refreshes changed managed files, and removes obsolete files only when their recorded checksum proves they were not modified. Modified obsolete files are retained with a warning. Unchecked components are skipped, not removed.
+
+The updater never writes existing protected user files. If one is missing, it recreates the empty starter template so managed includes remain valid. Before updating it backs up each selected configuration root—including its user layer—plus its manifest and selection state, and records the operation, ISO timestamp, and human-readable description in `metadata.toml` and `DESCRIPTION.txt`.
+
+## Post-install customization
+
+`./customize.sh` exposes all component, feature, plugin, update, and autologin options. It differs from update mode: its checkboxes describe desired state, so deselected bootstrap-managed files are backed up and removed. Packages, generated Steam launchers, and protected user files remain. The command supports the same list flags as the installer/updater for automation.
+
+### Option catalog
+
+| Id | Description |
+|---|---|
+| `niri` | Niri compositor, portals, terminal, searchable keybind menu, and portable configuration |
+| `noctalia` | Noctalia v5 shell, desktop services, theme, bar, session menu, and selected plugins |
+| `lazyvim` | Neovim, LazyVim configuration, search/build dependencies, and protected Lua extension files |
+| `btop` | btop plus the matching managed theme and protected primary configuration |
+| `extras` | Dialog, clipboard, notification, JSON, and XDG desktop helpers |
+| `wallpapers` | Sanitized bundled collection, configured as Noctalia's wallpaper directory with `veiled-ring.jpg` as the initial default |
+| `keybind-creator` | Searchable launcher utility that validates and writes protected custom Niri bindings |
+| `steam-shortcuts` | Steam manifest scanner and missing XDG game-launcher generator |
+| `packages` | Optional repository package upgrades for selected components |
+| `noctalia-plugins` | Optional source update for selected Noctalia plugins |
+| `lazyvim-plugins` | Optional headless LazyVim synchronization |
+
+Each Noctalia plugin has its own checkbox with its display name. Selecting `keybind-creator` automatically selects Niri, Noctalia, and Keymap because they provide its compositor, launcher, and current action catalog.
 
 After installation or update, the bootstrap asks a running Niri instance to reload its config and sends Noctalia's `config-reload` IPC command. If either shell is not running, it loads the new files on next login/start. The final message says when package, portal, service, autologin, or failed session reload changes mean a system reboot might be required.
 
 ## Autologin
 
-Autologin is disabled by default. The installer detects GDM, SDDM, or greetd, validates the current regular user, explains the physical-access risk, and asks for a second confirmation. System files are backed up first. NixOS users enable the module’s `autologin` option instead.
+Autologin is disabled by default. Install, update, and customize can keep, enable, or disable it. The bootstrap detects GDM, SDDM, or greetd, validates the regular user, explains the physical-access risk, and asks for a second confirmation. It records the pre-enable display-manager configuration so disabling can restore it after first backing up the current version. NixOS users control the module’s `autologin` option instead.
 
 ## Latest-version policy
 
-The installer uses the newest package offered after refreshing configured repositories. Niri and Noctalia source fallbacks resolve the newest upstream release tag at run time. LazyVim intentionally ships without `lazy-lock.json`, so first launch resolves current plugin revisions. Noctalia plugin sources have automatic updates enabled.
+The installer uses the newest package offered after refreshing configured repositories. Niri and Noctalia source fallbacks resolve the newest upstream release tag at run time. LazyVim intentionally ships without `lazy-lock.json`, so first launch resolves current plugin revisions. Newly selected Noctalia plugins refresh their sources before enablement; later source updates occur only when the user selects the Noctalia plugin update task.
 
 ## NixOS
 
@@ -75,6 +99,9 @@ programs.niri-bootstrap = {
   enable = true;
   user = "your-user";
   autologin = false;
+  keybindCreator = true;
+  steamShortcuts = false;
+  wallpapers = true;
 };
 ```
 

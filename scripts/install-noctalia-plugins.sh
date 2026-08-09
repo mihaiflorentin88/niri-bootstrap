@@ -4,7 +4,7 @@ set -Eeuo pipefail
 DEFER=false
 [[ "${1:-}" == --defer ]] && DEFER=true
 
-plugins=(
+default_plugins=(
   nomadcxx/gamer-mode
   blackbartblues/keymap
   nightwatch75/todo
@@ -15,6 +15,7 @@ plugins=(
   noctalia/notes
   salemsayed/codexbar-meter
 )
+if (($#)) && [[ "${1:-}" != --defer ]]; then plugins=("$@"); else plugins=("${default_plugins[@]}"); fi
 
 if ! command -v noctalia >/dev/null 2>&1; then
   printf 'Noctalia v5 is not installed. Install it before enabling plugins.\n' >&2

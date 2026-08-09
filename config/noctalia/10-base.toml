@@ -69,6 +69,9 @@ fill_mode = "crop"
 transition = ["fade", "wipe", "disc", "stripes", "zoom", "honeycomb"]
 transition_duration = 1500
 
+[wallpaper.default]
+path = "~/.local/share/niri-bootstrap/wallpapers/veiled-ring.jpg"
+
 [wallpaper.automation]
 enabled = false
 interval_seconds = 300

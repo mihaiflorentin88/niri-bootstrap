@@ -1,6 +1,17 @@
 # Keybinds
 
-`Mod` means the Super/Windows key. Press `Mod+Shift+/` for the searchable keybind menu, or `Mod+Ctrl+Shift+/` for Niri's built-in overlay. The menu uses YAD when available and falls back to a browser or the built-in overlay.
+> **The shortcut to remember:** Press **`Mod+Shift+?`** anywhere to open the searchable keybind menu. Search by application, action, or key instead of memorizing this page.
+
+`Mod` means the Super/Windows key. The searchable menu uses YAD when available and falls back to a browser or Niri's built-in overlay. Press `Mod+Ctrl+Shift+?` to open the built-in overlay directly. Niri names the physical `?` key `Slash` in its KDL configuration, so the underlying bindings are `Mod+Shift+Slash` and `Mod+Ctrl+Shift+Slash`.
+
+## Discover keybinds
+
+| Binding | Action |
+|---|---|
+| **`Mod+Shift+?`** | **Open the searchable keybind menu** |
+| `Mod+Ctrl+Shift+?` | Open Niri's built-in keybind overlay |
+
+With the optional keybind creator installed, press `Mod+Space` and search for **Add custom keybind**. Choose a chord, then select a Niri action, Noctalia command, installed application, or custom command. The utility backs up and writes only `~/.config/niri/user/keybinds.kdl`, validates the complete configuration, and reloads Niri.
 
 ## Noctalia and applications
 

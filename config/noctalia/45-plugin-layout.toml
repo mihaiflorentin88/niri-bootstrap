@@ -1,0 +1,64 @@
+# Managed plugin-aware bar overlay. The wizard regenerates this file from the
+# selected plugin set.
+[bar.default]
+start = ["cpu", "ram", "cpu_temp", "network_rx", "network_tx", "codex"]
+center = ["workspaces", "notifications", "output_volume", "temp", "mimir", "group:clock_weather", "group:connectivity", "media", "privacy"]
+end = ["cat", "bongocat", "group:tray_window", "group:tools", "group:controls", "session"]
+
+[[bar.default.capsule_group]]
+id = "tools"
+members = ["keymap", "todo", "notes"]
+enabled = true
+fill = "surface_variant"
+opacity = 1.0
+padding = 6.0
+
+[[bar.default.capsule_group]]
+id = "tray_window"
+members = ["tray", "active_window"]
+enabled = true
+fill = "surface_variant"
+opacity = 1.0
+padding = 6.0
+
+[[bar.default.capsule_group]]
+id = "clock_weather"
+members = ["clock", "weather"]
+enabled = true
+fill = "on_primary"
+border = "tertiary"
+opacity = 1.0
+padding = 6.0
+
+[[bar.default.capsule_group]]
+id = "connectivity"
+members = ["bluetooth", "network"]
+enabled = true
+fill = "surface_variant"
+opacity = 1.0
+padding = 6.0
+
+[[bar.default.capsule_group]]
+id = "controls"
+members = ["caffeine", "gamer-mode", "control-center"]
+enabled = true
+fill = "surface_variant"
+opacity = 1.0
+padding = 6.0
+
+[widget.cat]
+type = "dotnetrob/cat:cat"
+[widget.bongocat]
+type = "noctalia/bongocat:cat"
+[widget.todo]
+type = "nightwatch75/todo:todo"
+[widget.notes]
+type = "noctalia/notes:notes"
+[widget.gamer-mode]
+type = "nomadcxx/gamer-mode:gamermode"
+[widget.codex]
+type = "salemsayed/codexbar-meter:bar"
+[widget.mimir]
+type = "alexander/mimir:status"
+[widget.keymap]
+type = "blackbartblues/keymap:widget"

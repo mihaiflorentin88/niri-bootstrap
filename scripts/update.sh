@@ -8,19 +8,28 @@ readonly PROJECT_ROOT
 source "$PROJECT_ROOT/scripts/lib/self-update.sh"
 self_update_checkout "$PROJECT_ROOT" "$PROJECT_ROOT/scripts/update.sh" "$@"
 source "$PROJECT_ROOT/lib/common.sh"
+source "$PROJECT_ROOT/lib/state.sh"
 source "$PROJECT_ROOT/lib/checks.sh"
 source "$PROJECT_ROOT/lib/distro.sh"
 source "$PROJECT_ROOT/lib/ui.sh"
 source "$PROJECT_ROOT/lib/backup.sh"
 source "$PROJECT_ROOT/lib/packages.sh"
 source "$PROJECT_ROOT/lib/config.sh"
+source "$PROJECT_ROOT/lib/features.sh"
+source "$PROJECT_ROOT/lib/autologin.sh"
+source "$PROJECT_ROOT/lib/workflow.sh"
 
 DRY_RUN=false
 NON_INTERACTIVE=false
 ASSUME_YES=false
 CONFLICT_POLICY=replace
-NIRI_BOOTSTRAP_UPGRADE=true
-COMPONENTS="niri,noctalia,lazyvim,btop"
+NIRI_BOOTSTRAP_UPGRADE=false
+COMPONENTS=""
+FEATURES=""
+PLUGINS=""
+UPDATES=""
+AUTOLOGIN_REQUEST=keep
+DISABLE_PACKAGE_UPDATES=false
 
 while (($#)); do
   case "$1" in
@@ -29,9 +38,18 @@ while (($#)); do
     --non-interactive) NON_INTERACTIVE=true ;;
     --yes) ASSUME_YES=true ;;
     --components) shift; COMPONENTS="${1:?--components needs a value}" ;;
-    --no-packages) NIRI_BOOTSTRAP_UPGRADE=false ;;
+    --features) shift; FEATURES="${1:?--features needs a value}" ;;
+    --plugins) shift; PLUGINS="${1:?--plugins needs a value}" ;;
+    --updates) shift; UPDATES="${1:?--updates needs a value}" ;;
+    --autologin) shift; AUTOLOGIN_REQUEST="${1:?--autologin needs keep, enable, or disable}" ;;
+    --select-all)
+      COMPONENTS="${ALL_COMPONENTS// /,}"; FEATURES="${ALL_FEATURES// /,},autologin"
+      PLUGINS="${ALL_PLUGINS// /,}"; UPDATES="${ALL_UPDATE_TASKS// /,}"
+      ;;
+    --no-packages) DISABLE_PACKAGE_UPDATES=true ;;
     -h|--help)
-      printf 'Usage: update.sh [--dry-run] [--no-self-update] [--non-interactive] [--yes] [--components LIST] [--no-packages]\n'
+      printf 'Usage: update.sh [--dry-run] [--no-self-update] [--non-interactive] [--yes] [--components LIST] [--features LIST] [--plugins LIST] [--updates LIST] [--autologin keep|enable|disable] [--select-all] [--no-packages]\n'
+      print_selection_help
       exit 0
       ;;
     *) die "Unknown option: $1" ;;
@@ -44,15 +62,22 @@ detect_platform
 init_ui
 check_supported_platform
 [[ "$DISTRO_FAMILY" != nixos ]] || die "NixOS is declarative: update the repository flake input, then rebuild NixOS and Home Manager."
-normalize_components "$COMPONENTS"
+prepare_selections update
+if update_task_selected packages && [[ "$DISABLE_PACKAGE_UPDATES" == false ]]; then NIRI_BOOTSTRAP_UPGRADE=true; fi
 create_backup_set "update" "Backup made immediately before refreshing managed packages and configuration"
+backup_install_state
 backup_selected_config_roots
 
-if [[ "$NIRI_BOOTSTRAP_UPGRADE" == true ]]; then install_selected_packages; fi
+# Always reconcile package presence for the selected components. With upgrades
+# disabled, install_packages performs an installed-state preflight and skips
+# every package already present; this still lets update add a newly selected
+# component and only its missing dependencies.
+install_selected_packages
 update_selected_configs
-update_supporting_assets
-install_noctalia_plugins_if_selected
+install_selected_features
 update_lazyvim_plugins_if_selected
+apply_autologin_selection
 write_install_manifest
+commit_install_state update
 reload_selected_configuration
 info "Update complete. User-owned configuration files were not modified."

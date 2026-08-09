@@ -44,12 +44,21 @@ backup_path() {
   safe_mkdir "$(dirname -- "$backup")"
   mode="$(stat -c '%a' -- "$original" 2>/dev/null || printf unknown)"
   if [[ -d "$original" && ! -L "$original" ]]; then
-    run_cmd cp -a -- "$original" "$backup"
+    if [[ "$original" == /etc/* || "$original" == /usr/local/* ]]; then
+      run_root cp -a -- "$original" "$backup"
+    else
+      run_cmd cp -a -- "$original" "$backup"
+    fi
     checksum="directory"
     record_backup directory "$original" "$backup" "$mode" "$checksum"
   else
-    run_cmd cp -a -- "$original" "$backup"
-    checksum="$(sha256sum -- "$original" 2>/dev/null | awk '{print $1}' || printf unavailable)"
+    if [[ "$original" == /etc/* || "$original" == /usr/local/* ]]; then
+      run_root cp -a -- "$original" "$backup"
+      checksum="$(sha256sum -- "$original" 2>/dev/null | awk '{print $1}' || printf unavailable)"
+    else
+      run_cmd cp -a -- "$original" "$backup"
+      checksum="$(sha256sum -- "$original" 2>/dev/null | awk '{print $1}' || printf unavailable)"
+    fi
     record_backup file "$original" "$backup" "$mode" "$checksum"
   fi
 }
@@ -82,15 +91,29 @@ resolve_conflict() {
 write_install_manifest() {
   [[ "$DRY_RUN" == true ]] && return
   safe_mkdir "$STATE_ROOT"
-  local previous temp item
+  local previous temp item path owner checksum kind value extra
   previous="$(mktemp)"
   temp="$(mktemp)"
   [[ -f "$MANIFEST_FILE" ]] && cp -- "$MANIFEST_FILE" "$previous"
   {
-    printf 'version\t1\n'
+    printf 'version\t2\n'
     printf 'backup\t%s\n' "$BACKUP_ID"
-    awk -F '\t' '$1 == "path" || $1 == "package" { print }' "$previous" 2>/dev/null || true
-    for item in "${DEPLOYED_PATHS[@]}"; do printf 'path\t%s\n' "$item"; done
+    for path in "${DEPLOYED_PATHS[@]}"; do
+      owner="${DEPLOYED_OWNERS[$path]:-assets}"
+      if [[ -f "$path" && ! -L "$path" ]]; then checksum="$(sha256sum -- "$path" | awk '{print $1}')"
+      elif [[ -d "$path" ]]; then checksum=directory
+      else checksum=missing
+      fi
+      printf 'path\t%s\t%s\t%s\n' "$path" "$owner" "$checksum"
+    done
+    while IFS=$'\t' read -r kind value extra _rest; do
+      [[ "$kind" == path || "$kind" == package ]] || continue
+      [[ "$kind" != path || -z "${REMOVED_MANAGED_PATHS[$value]+present}" ]] || continue
+      [[ "$kind" != path || -z "${DEPLOYED_OWNERS[$value]+present}" ]] || continue
+      printf '%s\t%s\t%s' "$kind" "$value" "$extra"
+      [[ -n "${_rest:-}" ]] && printf '\t%s' "$_rest"
+      printf '\n'
+    done <"$previous"
     for item in "${INSTALLED_PACKAGES[@]}"; do printf 'package\t%s\t%s\n' "$DISTRO_FAMILY" "$item"; done
   } | awk '!seen[$0]++' >"$temp"
   mv -- "$temp" "$MANIFEST_FILE"

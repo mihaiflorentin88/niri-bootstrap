@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Create missing XDG desktop launchers for installed Steam games."""
+
+from __future__ import annotations
+
+import argparse
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+TOOL_NAMES = {
+    "Steamworks Common Redistributables", "Proton Experimental", "Proton Hotfix",
+    "Steam Linux Runtime 1.0 (scout)", "Steam Linux Runtime 2.0 (soldier)",
+    "Steam Linux Runtime 3.0 (sniper)", "Steam Linux Runtime 4.0",
+}
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def value(text: str, key: str) -> str:
+    match = re.search(r'^\s*"%s"\s*"(.*)"\s*$' % re.escape(key), text, re.M)
+    return match.group(1) if match else ""
+
+
+def roots(preferred: Path | None) -> list[Path]:
+    candidates = ([preferred] if preferred else []) + [
+        Path.home() / ".local/share/Steam", Path.home() / ".steam/steam",
+        Path.home() / ".var/app/com.valvesoftware.Steam/.local/share/Steam",
+    ]
+    result: list[Path] = []
+    for root in candidates:
+        if root and root not in result:
+            result.append(root)
+            libraries = root / "steamapps/libraryfolders.vdf"
+            if libraries.exists():
+                for raw in re.findall(r'^\s*"path"\s*"(.+)"\s*$', read(libraries), re.M):
+                    library = Path(raw.replace("\\\\", "\\"))
+                    if library not in result: result.append(library)
+    return result
+
+
+def installed_games(steam_root: Path | None, include_tools: bool) -> dict[int, str]:
+    games: dict[int, str] = {}
+    for root in roots(steam_root):
+        for manifest in sorted((root / "steamapps").glob("appmanifest_*.acf")):
+            appid = manifest.stem.removeprefix("appmanifest_")
+            if not appid.isdigit(): continue
+            name = value(read(manifest), "name").strip()
+            if name and (include_tools or name not in TOOL_NAMES): games.setdefault(int(appid), name)
+    return games
+
+
+def read_cstring(data: bytes, index: int) -> tuple[str, int]:
+    end = data.index(b"\0", index)
+    return data[index:end].decode("utf-8", errors="replace"), end + 1
+
+
+def parse_binary_vdf(data: bytes, index: int = 0) -> tuple[dict[str, object], int]:
+    result: dict[str, object] = {}
+    while index < len(data):
+        value_type = data[index]
+        index += 1
+        if value_type == 8: break
+        key, index = read_cstring(data, index)
+        if value_type == 0:
+            parsed, index = parse_binary_vdf(data, index)
+            result[key] = parsed
+        elif value_type == 1:
+            result[key], index = read_cstring(data, index)
+        elif value_type == 2:
+            result[key] = int.from_bytes(data[index:index + 4], "little", signed=True)
+            index += 4
+        else:
+            break
+    return result, index
+
+
+def nonsteam_shortcuts(steam_root: Path | None) -> dict[int, str]:
+    games: dict[int, str] = {}
+    for root in roots(steam_root):
+        for shortcuts in root.glob("userdata/*/config/shortcuts.vdf"):
+            try: parsed, _ = parse_binary_vdf(shortcuts.read_bytes())
+            except (OSError, ValueError, IndexError): continue
+            entries = parsed.get("shortcuts")
+            if not isinstance(entries, dict): continue
+            for entry in entries.values():
+                if not isinstance(entry, dict): continue
+                appid, name = entry.get("appid"), str(entry.get("AppName") or "").strip()
+                if isinstance(appid, int) and name: games.setdefault(appid & 0xFFFFFFFF, name)
+    return games
+
+
+def existing_ids(output: Path) -> set[int]:
+    found: set[int] = set()
+    for directory in {output, Path.home() / ".local/share/applications", Path("/usr/share/applications"), Path("/usr/local/share/applications")}:
+        if not directory.is_dir(): continue
+        for desktop in directory.glob("*.desktop"):
+            try: text = read(desktop)
+            except OSError: continue
+            for raw in re.findall(r"(?:rungameid/|X-Steam-AppId=)(\d+)", text): found.add(int(raw))
+    return found
+
+
+def slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.casefold()).strip("-") or "game"
+
+
+def content(appid: int, name: str) -> str:
+    safe = name.replace("\\", "\\\\").replace("\n", " ")
+    return (
+        "[Desktop Entry]\nType=Application\n" f"Name={safe}\nComment=Steam game\n"
+        f"Exec=steam steam://rungameid/{appid}\nIcon=steam\nTerminal=false\n"
+        f"Categories=Game;\nKeywords=Steam;Game;{appid};\nX-Steam-AppId={appid}\n"
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--steam-root", type=Path)
+    parser.add_argument("--output-dir", type=Path, default=Path.home() / ".local/share/applications")
+    parser.add_argument("--include-tools", action="store_true")
+    parser.add_argument("--no-nonsteam", action="store_true", help="Skip non-Steam shortcuts registered in Steam.")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    games = installed_games(args.steam_root, args.include_tools)
+    if not args.no_nonsteam:
+        for appid, name in nonsteam_shortcuts(args.steam_root).items(): games.setdefault(appid, name)
+    missing = [(appid, name) for appid, name in games.items() if appid not in existing_ids(args.output_dir)]
+    if not missing:
+        print("No missing Steam game launchers found.")
+        return 0
+    print(("Would create" if args.dry_run else "Creating") + f" {len(missing)} launcher(s).")
+    if args.dry_run:
+        for appid, name in missing: print(f"{appid}\t{name}")
+        return 0
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    for appid, name in missing:
+        path = args.output_dir / f"niri-bootstrap-steam-{appid}-{slug(name)}.desktop"
+        path.write_text(content(appid, name), encoding="utf-8")
+        path.chmod(0o755)
+        print(path)
+    if shutil.which("update-desktop-database"):
+        subprocess.run(["update-desktop-database", str(args.output_dir)], check=False)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

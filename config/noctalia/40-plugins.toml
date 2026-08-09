@@ -1,5 +1,5 @@
 [plugins]
-auto_update = true
+auto_update = false
 enabled = [
   "nomadcxx/gamer-mode",
   "blackbartblues/keymap",

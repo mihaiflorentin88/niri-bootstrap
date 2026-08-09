@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Add custom keybind
+GenericName=Niri Shortcut Creator
+Comment=Create a protected custom Niri shortcut
+Exec=/usr/local/bin/niri-bootstrap-add-keybind
+Icon=input-keyboard
+Terminal=false
+Categories=Settings;Utility;
+Keywords=Add;Custom;Keybind;Shortcut;Niri;Keyboard;
+StartupNotify=false
