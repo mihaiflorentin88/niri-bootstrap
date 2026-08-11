@@ -4,7 +4,7 @@ set -Eeuo pipefail
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 source "$PROJECT_ROOT/lib/diagnostics.sh"
 diagnostics_parse_early "$@"
-diagnostics_init uninstall
+diagnostics_init uninstall "$@"
 source "$PROJECT_ROOT/lib/common.sh"
 source "$PROJECT_ROOT/lib/backup.sh"
 
@@ -19,6 +19,7 @@ while (($#)); do
   esac
   shift
 done
+diagnostics_record_options "dry_run=$DRY_RUN"
 trap 'on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
 diagnostics_set_stage preflight
 require_non_root

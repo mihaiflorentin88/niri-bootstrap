@@ -29,9 +29,7 @@ warn() { color '1;33' "warning: $*" >&2; diagnostics_log WARN "$*"; }
 die() {
   color '1;31' "error: $*" >&2
   diagnostics_log ERROR "$*"
-  if [[ "${VERBOSE:-false}" == true ]]; then
-    diagnostics_on_error "${BASH_LINENO[0]:-unknown}" 1 "die: $*" "${BASH_SOURCE[1]:-unknown}"
-  fi
+  diagnostics_on_error "${BASH_LINENO[0]:-unknown}" 1 "die: $*" "${BASH_SOURCE[1]:-unknown}"
   exit 1
 }
 
@@ -90,6 +88,7 @@ record_deployed_path() {
   local path="$1" owner="${2:-assets}"
   DEPLOYED_PATHS+=("$path")
   DEPLOYED_OWNERS["$path"]="$owner"
+  diagnostics_log FILE "managed owner=$owner path=$path"
 }
 
 on_error() {

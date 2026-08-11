@@ -5,7 +5,7 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck source=lib/diagnostics.sh
 source "$script_dir/../lib/diagnostics.sh"
 diagnostics_parse_early "$@"
-diagnostics_init noctalia-source
+diagnostics_init noctalia-source "$@"
 trap 'diagnostics_on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
 
 distro=""
@@ -21,6 +21,7 @@ while (($#)); do
   shift
 done
 [[ -n "$distro" ]] || { printf '%s\n' '--distro is required' >&2; exit 2; }
+diagnostics_record_options "distro=$distro dry_run=$dry_run"
 
 run() { if [[ "$dry_run" == true ]]; then printf '[dry-run]'; printf ' %q' "$@"; printf '\n'; else diagnostics_run "$@"; fi; }
 root() { if ((EUID == 0)); then run "$@"; else run sudo "$@"; fi; }
@@ -49,7 +50,7 @@ esac
 if [[ "$dry_run" == true ]]; then printf '[dry-run] build newest Noctalia v5 source and install to /usr/local\n'; exit 0; fi
 
 build_dir="$(mktemp -d)"
-trap 'rm -rf -- "$build_dir"' EXIT
+trap 'status=$?; rm -rf -- "$build_dir"; diagnostics_exit_handler "$status"' EXIT
 latest_tag="$(git ls-remote --tags --refs https://github.com/noctalia-dev/noctalia.git 'refs/tags/v*' | sed 's#.*refs/tags/##' | sort -V | tail -1)"
 [[ -n "$latest_tag" ]] || { printf 'Could not determine the latest Noctalia v5 release.\n' >&2; exit 1; }
 git clone --depth 1 --branch "$latest_tag" https://github.com/noctalia-dev/noctalia.git "$build_dir/noctalia"

@@ -5,7 +5,7 @@ PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly PROJECT_ROOT
 source "$PROJECT_ROOT/lib/diagnostics.sh"
 diagnostics_parse_early "$@"
-diagnostics_init customize
+diagnostics_init customize "$@"
 trap 'diagnostics_on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
 source "$PROJECT_ROOT/scripts/lib/self-update.sh"
 self_update_checkout "$PROJECT_ROOT" "$PROJECT_ROOT/customize.sh" "$@"
@@ -59,6 +59,7 @@ while (($#)); do
   shift
 done
 
+diagnostics_record_options "dry_run=$DRY_RUN non_interactive=$NON_INTERACTIVE assume_yes=$ASSUME_YES components=${COMPONENTS:-wizard} features=${FEATURES:-wizard} plugins=${PLUGINS:-wizard} updates=${UPDATES:-wizard} autologin=$AUTOLOGIN_REQUEST"
 trap 'on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
 diagnostics_set_stage preflight
 require_non_root

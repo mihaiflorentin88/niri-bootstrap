@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+source "$PROJECT_ROOT/lib/diagnostics.sh"
+diagnostics_parse_early "$@"
+diagnostics_init list-backups "$@"
+while (($#)); do
+  case "$1" in
+    -v|--verbose) ;;
+    -h|--help) printf 'Usage: scripts/list-backups.sh [--verbose]\n'; exit 0 ;;
+    *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
 state_root="${XDG_STATE_HOME:-$HOME/.local/state}/niri-bootstrap"
 backup_root="$state_root/backups"
 [[ -d "$backup_root" ]] || { printf 'No backups found.\n'; exit 0; }

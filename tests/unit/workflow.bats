@@ -12,6 +12,7 @@ setup() {
   source "$PROJECT_ROOT/lib/ui.sh"
   source "$PROJECT_ROOT/lib/backup.sh"
   source "$PROJECT_ROOT/lib/features.sh"
+  source "$PROJECT_ROOT/lib/workflow.sh"
   UI_BACKEND=plain
   DRY_RUN=false
   DISTRO_ID=test
@@ -24,6 +25,101 @@ setup() {
   array_contains niri "${INSTALLED_COMPONENTS[@]}"
   array_contains lazyvim "${INSTALLED_COMPONENTS[@]}"
   ! array_contains noctalia "${INSTALLED_COMPONENTS[@]}"
+}
+
+@test "empty CSV is a successful clear operation under errexit" {
+  run bash -Eeuo pipefail -c '
+    source "$1/lib/common.sh"
+    source "$1/lib/state.sh"
+    values=(sentinel)
+    csv_to_array "" values
+    printf "count=%s\n" "${#values[@]}"
+  ' _ "$PROJECT_ROOT"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "count=0" ]
+}
+
+@test "nonempty CSV still parses under errexit" {
+  run bash -Eeuo pipefail -c '
+    source "$1/lib/common.sh"
+    source "$1/lib/state.sh"
+    values=()
+    csv_to_array "extras,wallpapers" values
+    printf "%s:%s\n" "${#values[@]}" "${values[*]}"
+  ' _ "$PROJECT_ROOT"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "2:extras wallpapers" ]
+}
+
+@test "detecting no existing component roots succeeds under errexit" {
+  local empty_home="$BATS_TEST_TMPDIR/empty-root-home"
+  mkdir -p "$empty_home"
+  run env HOME="$empty_home" XDG_CONFIG_HOME="$empty_home/config" XDG_STATE_HOME="$empty_home/state" \
+    bash -Eeuo pipefail -c '
+      source "$1/lib/common.sh"
+      source "$1/lib/state.sh"
+      detect_existing_component_roots
+      printf "count=%s\n" "${#INSTALLED_COMPONENTS[@]}"
+    ' _ "$PROJECT_ROOT"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "count=0" ]
+}
+
+@test "unselected optional supporting assets are a successful no-op under errexit" {
+  run bash -Eeuo pipefail -c '
+    source "$1/lib/common.sh"
+    source "$1/lib/state.sh"
+    source "$1/lib/config.sh"
+    SELECTED_COMPONENTS=(noctalia)
+    SELECTED_FEATURES=()
+    update_supporting_assets
+    printf reached
+  ' _ "$PROJECT_ROOT"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = reached ]
+}
+
+@test "all wizard modes accept cleared optional selections under errexit" {
+  local workflow_home="$BATS_TEST_TMPDIR/workflow-home"
+  mkdir -p "$workflow_home"
+  run env HOME="$workflow_home" XDG_CONFIG_HOME="$workflow_home/config" XDG_STATE_HOME="$workflow_home/state" \
+    bash -Eeuo pipefail -c '
+      source "$1/lib/common.sh"
+      source "$1/lib/state.sh"
+      source "$1/lib/workflow.sh"
+
+      info() { :; }
+      ui_choose_components() { printf niri; }
+      ui_choose_features() { printf ""; }
+      ui_choose_plugins() { printf ""; }
+      ui_choose_update_tasks() { printf ""; }
+
+      mkdir -p "$STATE_ROOT"
+      for mode in install update customize; do
+        if [[ "$mode" == install ]]; then
+          rm -f -- "$SELECTION_FILE" "$MANIFEST_FILE"
+        else
+          printf "version\t2\ncomponent\tniri\nautologin\tdisabled\n" >"$SELECTION_FILE"
+        fi
+        NON_INTERACTIVE=false
+        DRY_RUN=true
+        COMPONENTS=""
+        FEATURES=""
+        PLUGINS=""
+        UPDATES=""
+        AUTOLOGIN_REQUEST=keep
+        prepare_selections "$mode"
+        printf "%s:%s:%s:%s\n" "$mode" "${#SELECTED_FEATURES[@]}" \
+          "${#SELECTED_PLUGINS[@]}" "${#UPDATE_TASKS[@]}"
+      done
+    ' _ "$PROJECT_ROOT"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = $'install:0:0:0\nupdate:0:0:0\ncustomize:0:0:0' ]
 }
 
 @test "feature checklist supports select all" {

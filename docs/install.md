@@ -9,7 +9,7 @@
 
 Do not run `install.sh` as root. The installer requests elevated privileges only for package, service, display-manager, and `/usr/local` operations.
 
-Add `-v` or `--verbose` to install, update, customize, uninstall, verify, restore, plugin, and source-install commands when diagnosing a failure. Verbose mode does not authorize additional actions or change selections. It creates a sanitized, user-readable-only log in `~/.local/state/niri-bootstrap/logs/` and prints its location immediately.
+Install, update, customize, uninstall, verify, backup listing, restore, privacy audit, plugin, source-install, and deployed Niri helper commands always create a sanitized user-readable-only log in `${XDG_STATE_HOME:-~/.local/state}/niri-bootstrap/logs/` and print its location immediately. Add `-v` or `--verbose` to stream stages, commands, probes, and command output live; verbose mode does not authorize additional actions or change selections. The newest 20 logs are retained. A private temporary directory is used if the XDG state path is unavailable, and a command stops before doing work if no safe log can be created.
 
 Before any package installation transaction, the bootstrap queries the native package database for every requested package and source-build dependency. Already-installed packages are skipped during a clean install. During `update`, installed packages are still detected first and are then included only in the distribution's normal upgrade transaction.
 
@@ -32,7 +32,7 @@ For each selected component it:
 
 Package/configuration failures stop the operation. If an optional service, plugin IPC operation, session reload, or desktop integration fails, an interactive run explains the failure and asks whether to continue. Noninteractive runs stop because they cannot obtain that decision.
 
-On Arch and CachyOS, package operations also detect an active pacman database lock, record configured repository names, distinguish installed and repository-available packages, and retain the complete package-manager failure output in verbose mode. If a package is absent, the wizard checks for existing CachyOS entries and can run CachyOS's official CPU-aware repository installer once after explicit confirmation. The prompt explains that the general CachyOS repository may replace vanilla pacman with CachyOS's fork. Never delete `/var/lib/pacman/db.lck` while another package manager is active.
+On Arch and CachyOS, package operations also detect an active pacman database lock, record configured repository names, distinguish installed and repository-available packages, and retain the sanitized package-manager output in every run. If a package is absent, the wizard checks for existing CachyOS entries and can run CachyOS's official CPU-aware repository installer once after explicit confirmation. The prompt explains that the general CachyOS repository may replace vanilla pacman with CachyOS's fork. Never delete `/var/lib/pacman/db.lck` while another package manager is active.
 
 Use `--conflict ask`, `skip`, or `replace` to choose how existing component directories are handled. Noninteractive mode defaults to `skip`.
 

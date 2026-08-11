@@ -4,7 +4,7 @@ set -Eeuo pipefail
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 source "$PROJECT_ROOT/lib/diagnostics.sh"
 diagnostics_parse_early "$@"
-diagnostics_init noctalia-plugins
+diagnostics_init noctalia-plugins "$@"
 trap 'diagnostics_on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
 
 DEFER=false
@@ -32,6 +32,7 @@ while (($#)); do
   shift
 done
 ((${#plugins[@]})) || plugins=("${default_plugins[@]}")
+diagnostics_record_options "defer=$DEFER plugins=$(IFS=,; printf '%s' "${plugins[*]}")"
 
 if ! command -v noctalia >/dev/null 2>&1; then
   printf 'Noctalia v5 is not installed. Install it before enabling plugins.\n' >&2

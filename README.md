@@ -32,7 +32,7 @@ Preview without changes:
 ./install.sh --dry-run
 ```
 
-For troubleshooting, add `-v` or `--verbose`. Verbose mode does not change selections, grant extra permissions, or enable additional installation work:
+Every public command creates a private sanitized diagnostic log, including quiet runs and early argument or repository-update failures. Add `-v` or `--verbose` to stream stage, command, and probe details to the terminal while the command runs. Verbose mode does not change selections, grant extra permissions, or enable additional installation work:
 
 ```bash
 ./install.sh --verbose
@@ -41,7 +41,7 @@ For troubleshooting, add `-v` or `--verbose`. Verbose mode does not change selec
 ./verify.sh --verbose
 ```
 
-Commands, stages, package checks, exit statuses, failures, source lines, call stacks, and backup identifiers are recorded in a sanitized `0600` log under `${XDG_STATE_HOME:-~/.local/state}/niri-bootstrap/logs/`; useful progress and command information is also printed to the terminal. The log path is printed at startup and again after a failure. Home paths, local user and host names, IP and MAC addresses, email-like values, credentialed URLs, and common secret assignments are redacted. The installer never dumps the complete environment. Review a log before sharing it because arbitrary third-party tools may use application-specific secret formats.
+Commands, stages, option and selection sources, package/repository checks, file and backup decisions, exit statuses, durations, failures, source lines, call stacks, and backup identifiers are recorded in a sanitized `0600` log under `${XDG_STATE_HOME:-~/.local/state}/niri-bootstrap/logs/`. Its directory is `0700`, the path is printed at startup and after a failure, and only the newest 20 logs are retained. If the XDG state directory cannot be used, logging falls back to a private `${TMPDIR:-/tmp}/niri-bootstrap-$UID/logs/` directory; the command aborts before doing work if neither location is safe. Home paths, local user and host names, IPv4/IPv6 and MAC addresses, email-like values, credentialed URLs, authentication headers/cookies, common secret flags and assignments, and terminal control sequences are redacted. The installer never dumps the complete environment, stdin, shell history, or configuration contents. Review a log before sharing it because third-party tools may use application-specific secret formats.
 
 Combine dry-run and verbose mode to inspect planned commands without applying them:
 
@@ -165,7 +165,7 @@ Optional features are individually described in the wizard:
 
 Uninstall removes only manifest-owned managed files. It leaves packages and user configuration in place. Use the restore command when you want to return to a pre-install state.
 
-If a command fails, rerun the same operation with `--verbose`, or use `./verify.sh --verbose` after a partial installation. A failed pre-run `git pull` can be isolated with `--no-self-update`; use that flag only when the diagnostic output identifies repository self-update as the failure. See [troubleshooting](docs/troubleshooting.md) for pacman locks, mirrors, keyrings, dependency conflicts, and plugin errors.
+If a command fails, inspect the log path it printed. Rerun with `--verbose` only when live stage and command output would help, or use `./verify.sh --verbose` after a partial installation. A failed pre-run `git pull` can be isolated with `--no-self-update`; use that flag only when the diagnostic output identifies repository self-update as the failure. See [troubleshooting](docs/troubleshooting.md) for pacman locks, mirrors, keyrings, dependency conflicts, and plugin errors.
 
 ## Noctalia v5 plugins
 
@@ -223,7 +223,7 @@ When the optional creator is installed, open `Mod+Space` and search for **Add cu
 - Downloads use HTTPS and official or upstream-documented locations.
 - `scripts/audit-privacy.sh` scans tracked text for likely credentials and personal data.
 - Runtime caches and Noctalia state are never vendored.
-- Verbose diagnostics are sanitized, stored outside the repository, and readable only by the current user.
+- Always-on diagnostics are sanitized, stored outside the repository, retained for 20 runs, and readable only by the current user; `--verbose` additionally streams diagnostic detail live.
 
 See [troubleshooting](docs/troubleshooting.md) when a package or plugin is unavailable.
 

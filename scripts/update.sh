@@ -5,7 +5,7 @@ PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly PROJECT_ROOT
 source "$PROJECT_ROOT/lib/diagnostics.sh"
 diagnostics_parse_early "$@"
-diagnostics_init update
+diagnostics_init update "$@"
 trap 'diagnostics_on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
 # Support direct invocation as well as the root wrapper.
 # shellcheck disable=SC1091
@@ -62,6 +62,7 @@ while (($#)); do
   shift
 done
 
+diagnostics_record_options "dry_run=$DRY_RUN non_interactive=$NON_INTERACTIVE assume_yes=$ASSUME_YES components=${COMPONENTS:-wizard} features=${FEATURES:-wizard} plugins=${PLUGINS:-wizard} updates=${UPDATES:-wizard} autologin=$AUTOLOGIN_REQUEST no_packages=$DISABLE_PACKAGE_UPDATES"
 trap 'on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
 diagnostics_set_stage preflight
 require_non_root

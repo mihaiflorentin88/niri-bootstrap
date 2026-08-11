@@ -37,7 +37,13 @@ result-*
 
 # Test and runtime output
 tests/.tmp/
+logs/
+diagnostics/
+niri-bootstrap-logs/
 *.log
+*.log.*
+*.trace
+*.debug
 *.tap
 *.tmp
 *.bak

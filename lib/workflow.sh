@@ -43,6 +43,7 @@ selection_defaults_csv() {
 
 prepare_selections() {
   local mode="$1" component_defaults feature_defaults plugin_defaults raw autologin_checked=false legacy_extras=false item
+  local component_source=cli feature_source=cli plugin_source=cli update_source=cli
   local -a filtered_components=()
   load_install_state
   if [[ "$mode" != install && ! -f "$SELECTION_FILE" && ! -f "$MANIFEST_FILE" ]]; then
@@ -62,10 +63,11 @@ prepare_selections() {
     plugin_defaults="$(tr ' ' ',' <<<"$ALL_PLUGINS")"
   fi
   [[ "$AUTOLOGIN_STATE" == enabled ]] && feature_defaults="${feature_defaults:+$feature_defaults,}autologin"
+  diagnostics_log SELECTION "defaults mode=$mode components=${component_defaults:-none} features=${feature_defaults:-none} plugins=${plugin_defaults:-none} autologin_state=$AUTOLOGIN_STATE"
 
   if [[ -z "${COMPONENTS:-}" ]]; then
-    if [[ "$NON_INTERACTIVE" == true ]]; then COMPONENTS="$component_defaults"
-    else COMPONENTS="$(ui_choose_components "$component_defaults")"; fi
+    if [[ "$NON_INTERACTIVE" == true ]]; then COMPONENTS="$component_defaults"; component_source=state-default
+    else COMPONENTS="$(ui_choose_components "$component_defaults")"; component_source=wizard; fi
   fi
   normalize_components "$COMPONENTS"
   for item in "${SELECTED_COMPONENTS[@]}"; do
@@ -74,8 +76,8 @@ prepare_selections() {
   SELECTED_COMPONENTS=("${filtered_components[@]}")
 
   if [[ -z "${FEATURES:-}" ]]; then
-    if [[ "$NON_INTERACTIVE" == true ]]; then FEATURES="$feature_defaults"
-    else FEATURES="$(ui_choose_features "$feature_defaults")"; fi
+    if [[ "$NON_INTERACTIVE" == true ]]; then FEATURES="$feature_defaults"; feature_source=state-default
+    else FEATURES="$(ui_choose_features "$feature_defaults")"; feature_source=wizard; fi
   fi
   csv_to_array "$FEATURES" SELECTED_FEATURES
   [[ "$legacy_extras" == true ]] && merge_unique_into SELECTED_FEATURES extras
@@ -86,15 +88,15 @@ prepare_selections() {
   validate_selection feature "$ALL_FEATURES" "${SELECTED_FEATURES[@]}"
 
   if [[ -z "${PLUGINS:-}" ]]; then
-    if [[ "$NON_INTERACTIVE" == true ]]; then PLUGINS="$plugin_defaults"
-    else PLUGINS="$(ui_choose_plugins "$plugin_defaults")"; fi
+    if [[ "$NON_INTERACTIVE" == true ]]; then PLUGINS="$plugin_defaults"; plugin_source=state-default
+    else PLUGINS="$(ui_choose_plugins "$plugin_defaults")"; plugin_source=wizard; fi
   fi
   csv_to_array "$PLUGINS" SELECTED_PLUGINS
   validate_selection plugin "$ALL_PLUGINS" "${SELECTED_PLUGINS[@]}"
 
   if [[ -z "${UPDATES:-}" ]]; then
-    if [[ "$mode" == install || "$NON_INTERACTIVE" == true ]]; then UPDATES=""
-    else UPDATES="$(ui_choose_update_tasks "")"; fi
+    if [[ "$mode" == install || "$NON_INTERACTIVE" == true ]]; then UPDATES=""; update_source=default-none
+    else UPDATES="$(ui_choose_update_tasks "")"; update_source=wizard; fi
   fi
   csv_to_array "$UPDATES" UPDATE_TASKS
   validate_selection update "$ALL_UPDATE_TASKS" "${UPDATE_TASKS[@]}"
@@ -115,6 +117,7 @@ prepare_selections() {
 
   resolve_selection_dependencies "$mode"
   APPLY_FEATURES=("${SELECTED_FEATURES[@]}")
+  diagnostics_log SELECTION "final components_source=$component_source components=$(selection_defaults_csv "${SELECTED_COMPONENTS[@]}") features_source=$feature_source features=$(selection_defaults_csv "${SELECTED_FEATURES[@]}") plugins_source=$plugin_source plugins=$(selection_defaults_csv "${SELECTED_PLUGINS[@]}") updates_source=$update_source updates=$(selection_defaults_csv "${UPDATE_TASKS[@]}") autologin=$AUTOLOGIN_ACTION"
   info "Components: $(selection_defaults_csv "${SELECTED_COMPONENTS[@]}")"
   info "Features: $(selection_defaults_csv "${SELECTED_FEATURES[@]}")"
   info "Plugins: $(selection_defaults_csv "${SELECTED_PLUGINS[@]}")"

@@ -60,6 +60,8 @@ self_update_checkout() {
   export NIRI_BOOTSTRAP_SELF_UPDATED=true
   if [[ "$before" != "$after" ]]; then
     printf 'Repository updated; restarting with the new version.\n'
+    diagnostics_log HANDOFF "repository updated from=$before to=$after entrypoint=$entrypoint"
+    diagnostics_finish 0 repository-restart
     exec "$entrypoint" "$@"
   fi
 }

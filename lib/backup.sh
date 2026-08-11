@@ -14,6 +14,7 @@ create_backup_set() {
   BACKUP_ID="$(date -u +%Y%m%dT%H%M%SZ)-$$"
   BACKUP_DIR="$STATE_ROOT/backups/$BACKUP_ID"
   BACKUP_MANIFEST="$BACKUP_DIR/manifest.tsv"
+  diagnostics_log BACKUP "create id=$BACKUP_ID operation=$operation description=$description dry_run=$DRY_RUN"
   safe_mkdir "$BACKUP_DIR/files"
   if [[ "$DRY_RUN" == false ]]; then
     printf 'kind\toriginal\tbackup\tmode\tchecksum\n' >"$BACKUP_MANIFEST"
@@ -36,8 +37,8 @@ create_backup_set() {
 
 backup_path() {
   local original="$1" relative backup mode checksum
-  [[ -e "$original" || -L "$original" ]] || return 0
-  [[ -z "${BACKED_UP_PATHS[$original]+present}" ]] || return 0
+  if [[ ! -e "$original" && ! -L "$original" ]]; then diagnostics_log BACKUP "skip_missing original=$original"; return 0; fi
+  if [[ -n "${BACKED_UP_PATHS[$original]+present}" ]]; then diagnostics_log BACKUP "skip_duplicate original=$original"; return 0; fi
   BACKED_UP_PATHS["$original"]=1
   relative="${original#/}"
   backup="$BACKUP_DIR/files/$relative"
@@ -61,6 +62,7 @@ backup_path() {
     fi
     record_backup file "$original" "$backup" "$mode" "$checksum"
   fi
+  diagnostics_log BACKUP "saved original=$original destination=$backup mode=$mode checksum=$checksum"
 }
 
 record_backup() {

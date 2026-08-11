@@ -3,6 +3,17 @@ set -Eeuo pipefail
 
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly PROJECT_ROOT
+source "$PROJECT_ROOT/lib/diagnostics.sh"
+diagnostics_parse_early "$@"
+diagnostics_init privacy-audit "$@"
+while (($#)); do
+  case "$1" in
+    -v|--verbose) ;;
+    -h|--help) printf 'Usage: scripts/audit-privacy.sh [--verbose]\n'; exit 0 ;;
+    *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
+  esac
+  shift
+done
 status=0
 allowed_repository_url='git@github.com:mihaiflorentin88/niri-bootstrap.git'
 patterns=(
@@ -35,3 +46,4 @@ if ((status)); then
   exit 1
 fi
 printf 'Privacy audit passed.\n'
+diagnostics_log RESULT_DETAIL "privacy_audit=passed"

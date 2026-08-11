@@ -2,7 +2,7 @@
 
 ## Installer or updater stopped
 
-Rerun the same command with verbose diagnostics:
+Every command writes a diagnostic log even without `--verbose`. Start with the path printed by the failed command. Rerun with verbose output only when seeing stages and commands live would help:
 
 ```bash
 ./install.sh --verbose
@@ -10,9 +10,9 @@ Rerun the same command with verbose diagnostics:
 ./verify.sh --verbose
 ```
 
-The command prints the path to a sanitized log under `~/.local/state/niri-bootstrap/logs/`. It includes stages, commands, exit statuses, package decisions, the failing source line, and the backup identifier. Home paths, local user/host names, network addresses, email-like values, credentialed URLs, and common secret assignments are redacted. Review arbitrary third-party output before sharing the file.
+The command prints the path to a sanitized `0600` log under `${XDG_STATE_HOME:-~/.local/state}/niri-bootstrap/logs/`; only the newest 20 are retained. It includes invocation and option metadata, selection sources and final choices, stages, commands and quiet probes, package/repository decisions, backup and managed-file records, durations, exit status, the failing source line, and the backup identifier. A private temporary fallback is used when necessary. Home paths, local user/host names, IPv4/IPv6 and MAC addresses, email-like values, credentialed URLs, authentication headers/cookies, common secret flags/assignments, and terminal escape/control sequences are redacted. Full environments, stdin, history, and configuration contents are not logged. Review arbitrary third-party output before sharing the file.
 
-On CachyOS/Arch, common causes are another package manager holding `/var/lib/pacman/db.lck`, an out-of-date mirror, a keyring/signature error, insufficient disk space, a package conflict, sudo authentication, or a failed pre-run `git pull`. The verbose log preserves pacman's actual error instead of reducing it to a generic package failure. Use `--no-self-update` only when the reported failure is specifically the repository update.
+On CachyOS/Arch, common causes are another package manager holding `/var/lib/pacman/db.lck`, an out-of-date mirror, a keyring/signature error, insufficient disk space, a package conflict, sudo authentication, or a failed pre-run `git pull`. The always-on log preserves pacman's sanitized error instead of reducing it to a generic package failure. Use `--no-self-update` only when the reported failure is specifically the repository update.
 
 If vanilla Arch does not provide a selected package, accept the described CachyOS repository offer to retry it through pacman. The bootstrap checks `pacman-conf --repo-list` first and never adds CachyOS repositories twice. Declining leaves repository configuration unchanged and moves to the official-source fallback; AUR remains the final separately confirmed option.
 

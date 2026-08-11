@@ -25,7 +25,12 @@ csv_to_array() {
   local raw="$1"
   local -n destination="$2"
   destination=()
-  [[ -n "$raw" ]] && IFS=',' read -r -a destination <<<"$raw"
+  if [[ -n "$raw" ]]; then
+    IFS=',' read -r -a destination <<<"$raw"
+  fi
+  # An empty optional selection is valid and means "clear this list". Do not
+  # leak the status of the conditional to callers running with errexit.
+  return 0
 }
 
 array_to_csv() {
@@ -56,10 +61,13 @@ infer_installed_components() {
 }
 
 detect_existing_component_roots() {
-  [[ -d "$CONFIG_ROOT/niri" ]] && INSTALLED_COMPONENTS+=(niri)
-  [[ -d "$CONFIG_ROOT/noctalia" ]] && INSTALLED_COMPONENTS+=(noctalia)
-  [[ -d "$CONFIG_ROOT/nvim" ]] && INSTALLED_COMPONENTS+=(lazyvim)
-  [[ -d "$CONFIG_ROOT/btop" ]] && INSTALLED_COMPONENTS+=(btop)
+  if [[ -d "$CONFIG_ROOT/niri" ]]; then INSTALLED_COMPONENTS+=(niri); fi
+  if [[ -d "$CONFIG_ROOT/noctalia" ]]; then INSTALLED_COMPONENTS+=(noctalia); fi
+  if [[ -d "$CONFIG_ROOT/nvim" ]]; then INSTALLED_COMPONENTS+=(lazyvim); fi
+  if [[ -d "$CONFIG_ROOT/btop" ]]; then INSTALLED_COMPONENTS+=(btop); fi
+  # Finding no roots is data, not an execution failure. The workflow decides
+  # whether an empty result is acceptable for the requested operation.
+  return 0
 }
 
 load_install_state() {

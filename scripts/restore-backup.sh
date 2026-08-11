@@ -5,7 +5,7 @@ PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 readonly PROJECT_ROOT
 source "$PROJECT_ROOT/lib/diagnostics.sh"
 diagnostics_parse_early "$@"
-diagnostics_init restore
+diagnostics_init restore "$@"
 source "$PROJECT_ROOT/lib/common.sh"
 source "$PROJECT_ROOT/lib/checks.sh"
 source "$PROJECT_ROOT/lib/distro.sh"
@@ -27,6 +27,7 @@ while (($#)); do
   shift
 done
 
+diagnostics_record_options "dry_run=$DRY_RUN backup=${backup_id:-not-selected} component=${component:-all}"
 trap 'on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
 diagnostics_set_stage preflight
 [[ -n "$backup_id" ]] || { "$PROJECT_ROOT/scripts/list-backups.sh"; die "Choose a backup ID."; }

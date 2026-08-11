@@ -4,7 +4,7 @@ set -Eeuo pipefail
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 source "$PROJECT_ROOT/lib/diagnostics.sh"
 diagnostics_parse_early "$@"
-diagnostics_init verify
+diagnostics_init verify "$@"
 
 while (($#)); do
   case "$1" in
@@ -14,6 +14,7 @@ while (($#)); do
   esac
   shift
 done
+diagnostics_record_options "verification=true"
 trap 'diagnostics_on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
 diagnostics_set_stage verification
 

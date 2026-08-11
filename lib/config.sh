@@ -31,7 +31,10 @@ deploy_selected_configs() {
     deploy_nixos_example
     return
   fi
-  component_selected niri && deploy_tree "$PROJECT_ROOT/config/niri" "$CONFIG_ROOT/niri" niri
+  if component_selected niri; then
+    deploy_tree "$PROJECT_ROOT/config/niri" "$CONFIG_ROOT/niri" niri
+    deploy_niri_runtime_diagnostics
+  fi
   component_selected noctalia && deploy_tree "$PROJECT_ROOT/config/noctalia" "$CONFIG_ROOT/noctalia" noctalia
   component_selected lazyvim && deploy_tree "$PROJECT_ROOT/config/nvim" "$CONFIG_ROOT/nvim" nvim
   component_selected btop && deploy_tree "$PROJECT_ROOT/config/btop" "$CONFIG_ROOT/btop" btop
@@ -71,6 +74,7 @@ update_component_config() {
     fi
     record_deployed_path "$destination" "$component"
   done < <(cd "$source" && find . -type f -print0)
+  [[ "$component" != niri ]] || deploy_niri_runtime_diagnostics
   remove_stale_component_files "$component" "$target" "$source"
 }
 
@@ -110,6 +114,18 @@ update_selected_configs() {
   done
 }
 
+deploy_niri_runtime_diagnostics() {
+  local target="$CONFIG_ROOT/niri/cfg/bootstrap-diagnostics.sh"
+  backup_path "$target"
+  if [[ "$DRY_RUN" == true ]]; then
+    info "Would deploy the private runtime-helper diagnostics library to $target"
+  else
+    mkdir -p -- "$(dirname -- "$target")"
+    install -m600 "$PROJECT_ROOT/lib/diagnostics.sh" "$target"
+  fi
+  record_deployed_path "$target" niri
+}
+
 backup_selected_config_roots() {
   local component target
   for component in "${SELECTED_COMPONENTS[@]}"; do
@@ -129,7 +145,10 @@ backup_selected_config_roots() {
 
 update_supporting_assets() {
   component_selected noctalia || return 0
-  feature_selected wallpapers && install_wallpapers_feature
+  if feature_selected wallpapers; then
+    install_wallpapers_feature
+  fi
+  return 0
 }
 
 ensure_user_owned_config() {

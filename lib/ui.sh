@@ -186,12 +186,27 @@ ui_choose_autologin_action() {
 }
 
 ui_confirm() {
-  local prompt="$1"
-  [[ "$ASSUME_YES" == true ]] && return 0
-  [[ "$NON_INTERACTIVE" == true ]] && return 1
-  if [[ "$UI_BACKEND" == dialog ]]; then dialog --title "Confirm" --yesno "$prompt" 10 72
-  elif [[ "$UI_BACKEND" == whiptail ]]; then whiptail --title "Confirm" --yesno "$prompt" 10 72
-  else printf '%s [y/N] ' "$prompt"; read -r answer; [[ "$answer" =~ ^[Yy]$ ]]; fi
+  local prompt="$1" answer status=1 source="$UI_BACKEND"
+  if [[ "$ASSUME_YES" == true ]]; then
+    diagnostics_log DECISION "answer=yes source=assume-yes prompt=$prompt"
+    return 0
+  fi
+  if [[ "$NON_INTERACTIVE" == true ]]; then
+    diagnostics_log DECISION "answer=no source=non-interactive-default prompt=$prompt"
+    return 1
+  fi
+  if [[ "$UI_BACKEND" == dialog ]]; then
+    dialog --title "Confirm" --yesno "$prompt" 10 72 && status=0 || status=$?
+  elif [[ "$UI_BACKEND" == whiptail ]]; then
+    whiptail --title "Confirm" --yesno "$prompt" 10 72 && status=0 || status=$?
+  else
+    printf '%s [y/N] ' "$prompt"; read -r answer
+    [[ "$answer" =~ ^[Yy]$ ]] && status=0 || status=1
+    source=plain
+  fi
+  if ((status == 0)); then diagnostics_log DECISION "answer=yes source=$source prompt=$prompt"
+  else diagnostics_log DECISION "answer=no source=$source status=$status prompt=$prompt"; fi
+  return "$status"
 }
 
 ui_summary() {

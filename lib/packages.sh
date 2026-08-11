@@ -27,16 +27,19 @@ install_cachyos_repositories() {
   local archive_url=https://mirror.cachyos.org/cachyos-repo.tar.xz
   local work_dir archive installer installer_count
   if cachyos_repositories_configured; then
+    diagnostics_log REPOSITORY "cachyos action=skip reason=already-configured"
     info "CachyOS repositories are already configured; skipping repository setup."
     return 0
   fi
   if [[ "$DRY_RUN" == true ]]; then
+    diagnostics_log REPOSITORY "cachyos action=would-add source=$archive_url"
     info "Would download and run CachyOS's official CPU-aware repository installer from $archive_url"
     PACKAGE_METADATA_REFRESHED=false
     return 0
   fi
 
   backup_path /etc/pacman.conf
+  diagnostics_log REPOSITORY "cachyos action=add source=$archive_url"
   work_dir="$(mktemp -d)"
   archive="$work_dir/cachyos-repo.tar.xz"
   if command_exists curl; then
@@ -122,11 +125,10 @@ install_packages() {
       candidates+=("$pkg")
     fi
   done
+  diagnostics_log PACKAGE "requested=$(IFS=,; printf '%s' "${packages[*]}") candidates=$(IFS=,; printf '%s' "${candidates[*]}") upgrade=${NIRI_BOOTSTRAP_UPGRADE:-false}"
   ((${#candidates[@]})) || return 0
 
-  if [[ "${VERBOSE:-false}" == true ]]; then
-    diagnostics_log CONTEXT "filesystem: $(df -Pk / 2>/dev/null | tail -n 1)"
-  fi
+  diagnostics_log CONTEXT "filesystem=$(df -Pk / 2>/dev/null | tail -n 1)"
 
   # Repository additions set PACKAGE_METADATA_REFRESHED=false; refresh only
   # after the installed-state preflight and before availability checks.
@@ -138,6 +140,7 @@ install_packages() {
       unavailable+=("$pkg")
     fi
   done
+  diagnostics_log PACKAGE "available=$(IFS=,; printf '%s' "${missing[*]}") unavailable=$(IFS=,; printf '%s' "${unavailable[*]}")"
   if ((${#unavailable[@]})) && offer_cachyos_repositories "${unavailable[@]}"; then
     refresh_package_metadata
     local -a still_unavailable=()
@@ -154,6 +157,7 @@ install_packages() {
     fi
   done
   ((${#missing[@]})) || return 0
+  diagnostics_log PACKAGE "transaction family=$DISTRO_FAMILY packages=$(IFS=,; printf '%s' "${missing[*]}")"
   case "$DISTRO_FAMILY" in
     # -Syu avoids leaving an Arch-family system in a partial-upgrade state after
     # refreshing repository metadata. It also installs the newest repo build.
