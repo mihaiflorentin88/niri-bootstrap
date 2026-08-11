@@ -32,16 +32,24 @@ Preview without changes:
 ./install.sh --dry-run
 ```
 
-For troubleshooting, add `--verbose`. Commands, stages, package decisions, and failures are printed and written to a sanitized `0600` log under `~/.local/state/niri-bootstrap/logs/`:
+For troubleshooting, add `-v` or `--verbose`. Verbose mode does not change selections, grant extra permissions, or enable additional installation work:
 
 ```bash
 ./install.sh --verbose
+./update.sh --verbose
+./customize.sh --verbose
 ./verify.sh --verbose
 ```
 
-Verbose logs redact the home directory, local user and host names, IP and MAC addresses, email-like values, credentialed URLs, and common secret assignments. The installer never dumps the complete environment. Review a log before sharing it because arbitrary third-party tools may use application-specific secret formats.
+Commands, stages, package checks, exit statuses, failures, source lines, call stacks, and backup identifiers are recorded in a sanitized `0600` log under `${XDG_STATE_HOME:-~/.local/state}/niri-bootstrap/logs/`; useful progress and command information is also printed to the terminal. The log path is printed at startup and again after a failure. Home paths, local user and host names, IP and MAC addresses, email-like values, credentialed URLs, and common secret assignments are redacted. The installer never dumps the complete environment. Review a log before sharing it because arbitrary third-party tools may use application-specific secret formats.
 
-The install and update entrypoints first run `git pull --ff-only` and restart themselves when the checkout changes. Use `--no-self-update` for an intentional offline or pinned run.
+Combine dry-run and verbose mode to inspect planned commands without applying them:
+
+```bash
+./install.sh --dry-run --verbose
+```
+
+The install, update, and customize entrypoints first run `git pull --ff-only` and restart themselves when the checkout changes. Use `--no-self-update` for an intentional offline or pinned run.
 
 Automated installation:
 
@@ -57,6 +65,20 @@ Autologin is always opt-in:
 ```
 
 See [installation details](docs/install.md) and the [supported distribution matrix](docs/supported-distros.md).
+
+## Command reference
+
+| Command | Purpose | Useful options |
+|---|---|---|
+| `./install.sh` | First install or explicit reinstall | `--dry-run`, `--verbose`, `--components`, `--features`, `--plugins`, `--select-all`, `--autologin` |
+| `./update.sh` | Reconcile selected installed components without removing unchecked ones | `--verbose`, `--components`, `--features`, `--plugins`, `--updates`, `--no-packages`, `--autologin` |
+| `./customize.sh` | Add, refresh, or remove bootstrap-managed features using desired-state selections | `--verbose`, `--select-all`, selection lists, `--autologin` |
+| `./verify.sh` | Read-only command, file, Niri, and Noctalia validation | `--verbose` |
+| `./uninstall.sh` | Back up and remove manifest-owned files while retaining packages and user configuration | `--dry-run`, `--verbose` |
+| `./scripts/restore-backup.sh BACKUP_ID` | Create a pre-restore backup and restore an earlier backup | `--component`, `--dry-run`, `--verbose` |
+| `./scripts/install-noctalia-plugins.sh` | Refresh and enable explicitly supplied plugins or the bundled default set | `--defer`, `--verbose` |
+
+Every command supports `--help`. Install, update, and customize also support `--non-interactive --yes` for automation and `--no-self-update` for an intentional offline or pinned checkout. Optional integration failures prompt interactive users to continue or stop; noninteractive runs stop because they cannot obtain that decision.
 
 ## Repository layout
 
@@ -121,17 +143,23 @@ Optional features are individually described in the wizard:
 
 ```bash
 ./scripts/list-backups.sh
+./scripts/restore-backup.sh BACKUP_ID --dry-run
 ./scripts/restore-backup.sh BACKUP_ID
+./scripts/restore-backup.sh BACKUP_ID --component noctalia --verbose
 ```
 
 ## Verify and uninstall
 
 ```bash
 ./verify.sh
+./verify.sh --verbose
+./uninstall.sh --dry-run
 ./uninstall.sh
 ```
 
 Uninstall removes only manifest-owned managed files. It leaves packages and user configuration in place. Use the restore command when you want to return to a pre-install state.
+
+If a command fails, rerun the same operation with `--verbose`, or use `./verify.sh --verbose` after a partial installation. A failed pre-run `git pull` can be isolated with `--no-self-update`; use that flag only when the diagnostic output identifies repository self-update as the failure. See [troubleshooting](docs/troubleshooting.md) for pacman locks, mirrors, keyrings, dependency conflicts, and plugin errors.
 
 ## Noctalia v5 plugins
 

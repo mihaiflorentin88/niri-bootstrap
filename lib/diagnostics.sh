@@ -12,7 +12,10 @@ diagnostics_parse_early() {
   for argument in "$@"; do
     case "$argument" in -v|--verbose) VERBOSE=true ;; esac
   done
-  [[ "$VERBOSE" == true ]] && export NIRI_BOOTSTRAP_VERBOSE=true
+  if [[ "$VERBOSE" == true ]]; then
+    export NIRI_BOOTSTRAP_VERBOSE=true
+  fi
+  return 0
 }
 
 diagnostics_sanitize() {
@@ -62,7 +65,10 @@ diagnostics_log() {
 diagnostics_set_stage() {
   CURRENT_STAGE="$1"
   diagnostics_log STAGE "$CURRENT_STAGE"
-  [[ "$VERBOSE" == true ]] && printf '[verbose] stage: %s\n' "$CURRENT_STAGE" >&2
+  if [[ "$VERBOSE" == true ]]; then
+    printf '[verbose] stage: %s\n' "$CURRENT_STAGE" >&2
+  fi
+  return 0
 }
 
 diagnostics_quote_command() {

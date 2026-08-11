@@ -48,3 +48,34 @@ setup() {
   run bash -c 'for file in install.sh scripts/update.sh customize.sh uninstall.sh verify.sh scripts/restore-backup.sh; do grep -Eq -- "-v\\|--verbose|--verbose" "$file" || exit 1; done' bash
   [ "$status" -eq 0 ]
 }
+
+@test "quiet root entrypoints reach their help output under errexit" {
+  local invocation
+  export NIRI_BOOTSTRAP_VERBOSE=false
+  unset NIRI_BOOTSTRAP_DIAGNOSTIC_LOG NIRI_BOOTSTRAP_DIAGNOSTICS_INITIALIZED
+  for invocation in \
+    './install.sh --no-self-update --help' \
+    './update.sh --no-self-update --help' \
+    './customize.sh --no-self-update --help' \
+    './uninstall.sh --help' \
+    './verify.sh --help'; do
+    run bash -c "cd '$PROJECT_ROOT' && $invocation"
+    [ "$status" -eq 0 ]
+    [[ -n "$output" ]]
+  done
+}
+
+@test "verbose root entrypoints initialize diagnostics and reach help" {
+  local invocation
+  for invocation in \
+    './install.sh --verbose --no-self-update --help' \
+    './update.sh -v --no-self-update --help' \
+    './customize.sh --verbose --no-self-update --help' \
+    './uninstall.sh -v --help' \
+    './verify.sh --verbose --help'; do
+    run bash -c "cd '$PROJECT_ROOT' && $invocation"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"Verbose diagnostics:"* ]]
+    [[ "$output" == *"Usage:"* ]]
+  done
+}
