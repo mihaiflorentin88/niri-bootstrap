@@ -16,52 +16,115 @@ ui_welcome() {
   else info "Niri Bootstrap for $DISTRO_ID $DISTRO_VERSION"; fi
 }
 
-ui_checklist() {
-  local title="$1" prompt="$2" defaults="$3"; shift 3
-  local -a entries=("$@") args=()
-  local id description state answer item
-  if [[ "$UI_BACKEND" == dialog || "$UI_BACKEND" == whiptail ]]; then
-    args+=(__all__ "Select all" off __none__ "Clear all" off)
-    while ((${#entries[@]})); do
-      id="${entries[0]}"; description="${entries[1]}"; entries=("${entries[@]:2}")
-      state=off
-      [[ ",$defaults," == *",$id,"* ]] && state=on
-      [[ "$UI_BACKEND" == whiptail ]] && state="${state^^}"
-      args+=("$id" "$description" "$state")
-    done
-    if [[ "$UI_BACKEND" == dialog ]]; then
-      answer="$(dialog --stdout --title "$title" --checklist "$prompt" 22 88 14 "${args[@]}")" || return 1
-    else
-      answer="$(whiptail --title "$title" --checklist "$prompt" 22 88 14 "${args[@]}" 3>&1 1>&2 2>&3)" || return 1
-    fi
-    answer="$(tr -d '"' <<<"$answer")"
-    if [[ " $answer " == *" __none__ "* ]]; then printf '\n'; return; fi
-    if [[ " $answer " == *" __all__ "* ]]; then
-      entries=("$@")
-      local -a ids=()
-      while ((${#entries[@]})); do ids+=("${entries[0]}"); entries=("${entries[@]:2}"); done
-      array_to_csv "${ids[@]}"; printf '\n'; return
-    fi
-    answer="${answer// /,}"
-    answer="${answer//__all__,/}"; answer="${answer//,__all__/}"; answer="${answer//__all__/}"
-    printf '%s\n' "$answer"
-    return
-  fi
-
-  printf '%s\n' "$title — $prompt" >&2
-  entries=("$@")
+ui_checklist_ids() {
+  local -a entries=("$@") ids=()
   while ((${#entries[@]})); do
-    printf '  %-22s %s\n' "${entries[0]}" "${entries[1]}" >&2
+    ids+=("${entries[0]}")
     entries=("${entries[@]:2}")
   done
-  printf 'Enter comma-separated ids, "all", or "none" [%s]: ' "$defaults" >&2
+  array_to_csv "${ids[@]}"
+}
+
+ui_normalize_checklist_answer() {
+  local answer="$1"
+  answer="${answer//\"/}"
+  answer="${answer//$'\n'/ }"
+  answer="${answer# }"
+  answer="${answer% }"
+  answer="${answer// /,}"
+  printf '%s\n' "$answer"
+}
+
+ui_checklist() {
+  local title="$1" prompt="$2" defaults="$3"; shift 3
+  local -a entries=("$@") remaining=() args=()
+  local id description state answer action status all_ids selection_prompt
+  all_ids="$(ui_checklist_ids "${entries[@]}")"
+
+  if [[ "$UI_BACKEND" == dialog ]]; then
+    while true; do
+      args=()
+      remaining=("${entries[@]}")
+      while ((${#remaining[@]})); do
+        id="${remaining[0]}"; description="${remaining[1]}"; remaining=("${remaining[@]:2}")
+        state=off
+        [[ ",$defaults," == *",$id,"* ]] && state=on
+        args+=("$id" "$description" "$state")
+      done
+
+      selection_prompt="$prompt\n\nSpace toggles an option. Select all and Clear all update every checkbox immediately."
+      if answer="$(dialog --stdout --title "$title" \
+        --ok-label "Apply" --cancel-label "Cancel" \
+        --extra-button --extra-label "Select all" \
+        --help-button --help-label "Clear all" \
+        --checklist "$selection_prompt" 23 88 14 "${args[@]}")"; then
+        status=0
+      else
+        status=$?
+      fi
+
+      case "$status" in
+        0) ui_normalize_checklist_answer "$answer"; return 0 ;;
+        2) defaults="" ;;
+        3) defaults="$all_ids" ;;
+        1|255) return 1 ;;
+        *) return "$status" ;;
+      esac
+    done
+  fi
+
+  if [[ "$UI_BACKEND" == whiptail ]]; then
+    while true; do
+      args=()
+      remaining=("${entries[@]}")
+      while ((${#remaining[@]})); do
+        id="${remaining[0]}"; description="${remaining[1]}"; remaining=("${remaining[@]:2}")
+        state=OFF
+        [[ ",$defaults," == *",$id,"* ]] && state=ON
+        args+=("$id" "$description" "$state")
+      done
+
+      selection_prompt="$prompt\n\nSpace toggles an option. Press OK to apply, select all, clear all, or review the selection."
+      if answer="$(whiptail --title "$title" --checklist "$selection_prompt" 23 88 14 \
+        "${args[@]}" 3>&1 1>&2 2>&3)"; then
+        defaults="$(ui_normalize_checklist_answer "$answer")"
+      else
+        return 1
+      fi
+
+      if action="$(whiptail --title "$title — Selection actions" \
+        --menu "Choose what to do with the current selection." 16 74 4 \
+        apply "Apply this selection and continue" \
+        select-all "Check every option, then review the checklist" \
+        clear-all "Uncheck every option, then review the checklist" \
+        review "Return to the checklist without a bulk change" \
+        3>&1 1>&2 2>&3)"; then
+        case "$action" in
+          apply) printf '%s\n' "$defaults"; return 0 ;;
+          select-all) defaults="$all_ids" ;;
+          clear-all) defaults="" ;;
+          review) ;;
+          *) return 1 ;;
+        esac
+      else
+        return 1
+      fi
+    done
+  fi
+
+  printf '\n%s\n%s\n' "$title" "$prompt" >&2
+  entries=("$@")
+  while ((${#entries[@]})); do
+    state=' '
+    [[ ",$defaults," == *",${entries[0]},"* ]] && state=x
+    printf '  [%s] %-22s %s\n' "$state" "${entries[0]}" "${entries[1]}" >&2
+    entries=("${entries[@]:2}")
+  done
+  printf '\nEnter comma-separated ids, "all", or "none" [%s]: ' "$defaults" >&2
   read -r answer
   answer="${answer:-$defaults}"
   if [[ "$answer" == all ]]; then
-    entries=("$@")
-    local -a ids=()
-    while ((${#entries[@]})); do ids+=("${entries[0]}"); entries=("${entries[@]:2}"); done
-    array_to_csv "${ids[@]}"; printf '\n'
+    printf '%s\n' "$all_ids"
   elif [[ "$answer" == none ]]; then printf '\n'
   else printf '%s\n' "$answer"
   fi
@@ -69,14 +132,14 @@ ui_checklist() {
 
 ui_choose_components() {
   local defaults="${1:-niri,noctalia,lazyvim,btop}"
-  ui_checklist "Components" "Choose components" "$defaults" \
+  ui_checklist "Components" "Choose the core applications and managed configurations to install." "$defaults" \
     niri "Scrolling Wayland compositor" noctalia "Noctalia v5 desktop shell" \
     lazyvim "Neovim with the bundled LazyVim config" btop "btop and its theme"
 }
 
 ui_choose_features() {
   local defaults="${1:-}"
-  ui_checklist "Optional features" "Select each feature independently" "$defaults" \
+  ui_checklist "Optional features" "Choose independent desktop integrations and convenience tools." "$defaults" \
     extras "Desktop integration utilities" wallpapers "Bundled wallpaper collection" \
     keybind-creator "Launcher-accessible custom keybind creator" \
     steam-shortcuts "Steam desktop-shortcut generator" autologin "Automatic Niri login (security confirmation follows)"
@@ -84,7 +147,7 @@ ui_choose_features() {
 
 ui_choose_plugins() {
   local defaults="${1:-}"
-  ui_checklist "Noctalia plugins" "Select plugins individually" "$defaults" \
+  ui_checklist "Noctalia plugins" "Choose the Noctalia widgets and integrations to install or retain." "$defaults" \
     nomadcxx/gamer-mode "Gamer Mode" blackbartblues/keymap "Keymap" nightwatch75/todo "To Do" \
     alexander/mimir "Mimir" dotnetrob/cat "Cat" noctalia/bongocat "Bongo Cat" \
     8bury/mini-docker "Mini Docker" noctalia/notes "Notes" salemsayed/codexbar-meter "CodexBar Meter"

@@ -38,6 +38,132 @@ setup() {
   [ -z "$output" ]
 }
 
+@test "dialog Select all button redraws every checkbox as selected" {
+  local calls="$BATS_TEST_TMPDIR/dialog-select-all.calls"
+  run env UI_TEST_CALLS="$calls" bash -c '
+    source "$1/lib/common.sh"
+    source "$1/lib/state.sh"
+    source "$1/lib/ui.sh"
+    dialog() {
+      printf "%s\n" "$*" >>"$UI_TEST_CALLS"
+      if [[ "$(wc -l <"$UI_TEST_CALLS")" -eq 1 ]]; then
+        return 3
+      fi
+      printf "\"extras\" \"wallpapers\" \"keybind-creator\" \"steam-shortcuts\" \"autologin\""
+    }
+    UI_BACKEND=dialog
+    ui_choose_features ""
+  ' _ "$PROJECT_ROOT"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "extras,wallpapers,keybind-creator,steam-shortcuts,autologin" ]
+  [ "$(wc -l <"$calls")" -eq 2 ]
+  run sed -n '2p' "$calls"
+  [[ "$output" == *"extras Desktop integration utilities on"* ]]
+  [[ "$output" == *"autologin Automatic Niri login (security confirmation follows) on"* ]]
+}
+
+@test "dialog Clear all button redraws every checkbox as unselected" {
+  local calls="$BATS_TEST_TMPDIR/dialog-clear-all.calls"
+  run env UI_TEST_CALLS="$calls" bash -c '
+    source "$1/lib/common.sh"
+    source "$1/lib/state.sh"
+    source "$1/lib/ui.sh"
+    dialog() {
+      printf "%s\n" "$*" >>"$UI_TEST_CALLS"
+      if [[ "$(wc -l <"$UI_TEST_CALLS")" -eq 1 ]]; then
+        return 2
+      fi
+      return 0
+    }
+    UI_BACKEND=dialog
+    ui_choose_features "extras,wallpapers,keybind-creator,steam-shortcuts,autologin"
+  ' _ "$PROJECT_ROOT"
+
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  [ "$(wc -l <"$calls")" -eq 2 ]
+  run sed -n '2p' "$calls"
+  [[ "$output" == *"extras Desktop integration utilities off"* ]]
+  [[ "$output" == *"autologin Automatic Niri login (security confirmation follows) off"* ]]
+}
+
+@test "whiptail bulk selection action redraws the checklist" {
+  local calls="$BATS_TEST_TMPDIR/whiptail.calls"
+  local checklist_count="$BATS_TEST_TMPDIR/whiptail.checklists"
+  local menu_count="$BATS_TEST_TMPDIR/whiptail.menus"
+  run env UI_TEST_CALLS="$calls" UI_TEST_CHECKLISTS="$checklist_count" UI_TEST_MENUS="$menu_count" bash -c '
+    source "$1/lib/common.sh"
+    source "$1/lib/state.sh"
+    source "$1/lib/ui.sh"
+    whiptail() {
+      local count=0
+      printf "%s\n" "$*" >>"$UI_TEST_CALLS"
+      if [[ " $* " == *" --checklist "* ]]; then
+        [[ -f "$UI_TEST_CHECKLISTS" ]] && read -r count <"$UI_TEST_CHECKLISTS"
+        ((count += 1))
+        printf "%s\n" "$count" >"$UI_TEST_CHECKLISTS"
+        if ((count == 1)); then
+          printf "\"extras\"" >&2
+        else
+          printf "\"extras\" \"wallpapers\" \"keybind-creator\" \"steam-shortcuts\" \"autologin\"" >&2
+        fi
+        return 0
+      fi
+      [[ -f "$UI_TEST_MENUS" ]] && read -r count <"$UI_TEST_MENUS" || count=0
+      ((count += 1))
+      printf "%s\n" "$count" >"$UI_TEST_MENUS"
+      ((count == 1)) && printf select-all >&2 || printf apply >&2
+    }
+    UI_BACKEND=whiptail
+    ui_choose_features ""
+  ' _ "$PROJECT_ROOT"
+
+  [ "$status" -eq 0 ]
+  [ "$output" = "extras,wallpapers,keybind-creator,steam-shortcuts,autologin" ]
+  [ "$(<"$checklist_count")" -eq 2 ]
+  run sed -n '3p' "$calls"
+  [[ "$output" == *"extras Desktop integration utilities ON"* ]]
+  [[ "$output" == *"autologin Automatic Niri login (security confirmation follows) ON"* ]]
+}
+
+@test "whiptail clear-all action redraws every checkbox as unselected" {
+  local calls="$BATS_TEST_TMPDIR/whiptail-clear.calls"
+  local checklist_count="$BATS_TEST_TMPDIR/whiptail-clear.checklists"
+  local menu_count="$BATS_TEST_TMPDIR/whiptail-clear.menus"
+  run env UI_TEST_CALLS="$calls" UI_TEST_CHECKLISTS="$checklist_count" UI_TEST_MENUS="$menu_count" bash -c '
+    source "$1/lib/common.sh"
+    source "$1/lib/state.sh"
+    source "$1/lib/ui.sh"
+    whiptail() {
+      local count=0
+      printf "%s\n" "$*" >>"$UI_TEST_CALLS"
+      if [[ " $* " == *" --checklist "* ]]; then
+        [[ -f "$UI_TEST_CHECKLISTS" ]] && read -r count <"$UI_TEST_CHECKLISTS"
+        ((count += 1))
+        printf "%s\n" "$count" >"$UI_TEST_CHECKLISTS"
+        if ((count == 1)); then
+          printf "\"extras\" \"wallpapers\" \"keybind-creator\" \"steam-shortcuts\" \"autologin\"" >&2
+        fi
+        return 0
+      fi
+      [[ -f "$UI_TEST_MENUS" ]] && read -r count <"$UI_TEST_MENUS" || count=0
+      ((count += 1))
+      printf "%s\n" "$count" >"$UI_TEST_MENUS"
+      ((count == 1)) && printf clear-all >&2 || printf apply >&2
+    }
+    UI_BACKEND=whiptail
+    ui_choose_features "extras,wallpapers,keybind-creator,steam-shortcuts,autologin"
+  ' _ "$PROJECT_ROOT"
+
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  [ "$(<"$checklist_count")" -eq 2 ]
+  run sed -n '3p' "$calls"
+  [[ "$output" == *"extras Desktop integration utilities OFF"* ]]
+  [[ "$output" == *"autologin Automatic Niri login (security confirmation follows) OFF"* ]]
+}
+
 @test "keybind creator selects its required components and plugin" {
   SELECTED_COMPONENTS=(btop)
   SELECTED_FEATURES=(keybind-creator)

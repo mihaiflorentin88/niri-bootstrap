@@ -15,7 +15,11 @@ Before any package installation transaction, the bootstrap queries the native pa
 
 ## Wizard flow
 
-The wizard detects the distribution and presents described checkbox pages for components, optional features, Noctalia plugins, and optional update tasks. Every page includes **Select all** and **Clear all**. `dialog` or `whiptail` provides the full-screen interface when available; a plain terminal fallback accepts comma-separated ids plus `all` and `none`.
+The wizard detects the distribution and presents described checkbox pages for components, optional features, Noctalia plugins, and optional update tasks. Every page provides bulk **Select all** and **Clear all** actions.
+
+- With `dialog`, these are real footer buttons. Each bulk action immediately redraws the page with every checkbox checked or unchecked; press **Apply** only after reviewing the result.
+- With `whiptail`, press **OK** to open a selection-actions screen. Choose apply, select all, clear all, or return to the checklist. A bulk change returns to the checklist with the new state visible.
+- The plain/non-TTY fallback shows current selections with `[x]` and accepts comma-separated ids, `all`, or `none`.
 
 For each selected component it:
 

@@ -125,7 +125,13 @@ Run the complete post-install wizard:
 ./customize.sh
 ```
 
-Unlike the updater, this is a desired-state screen: checking an item adds or refreshes it, while unchecking it removes bootstrap-managed configuration and integration files. Packages and protected user files remain. Every checklist includes **Select all** and **Clear all**; selecting all features requests autologin but still shows the dedicated security confirmation.
+Unlike the updater, this is a desired-state screen: checking an item adds or refreshes it, while unchecking it removes bootstrap-managed configuration and integration files. Packages and protected user files remain. Every checklist provides bulk **Select all** and **Clear all** actions; selecting all features requests autologin but still shows the dedicated security confirmation.
+
+Checklist controls depend on the available terminal UI:
+
+- `dialog`: **Select all** and **Clear all** are footer buttons. They immediately redraw every checkbox, so the new state is visible before you press **Apply**.
+- `whiptail`: press **OK** after choosing items, then use the explicit selection-actions screen to apply, select all, clear all, or return to the checklist. Bulk changes redraw the checklist for review.
+- Plain/non-TTY fallback: enter comma-separated option ids, `all`, or `none`. Current defaults are shown with `[x]` markers.
 
 Optional features are individually described in the wizard:
 
