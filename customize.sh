@@ -3,6 +3,10 @@ set -Eeuo pipefail
 
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly PROJECT_ROOT
+source "$PROJECT_ROOT/lib/diagnostics.sh"
+diagnostics_parse_early "$@"
+diagnostics_init customize
+trap 'diagnostics_on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
 source "$PROJECT_ROOT/scripts/lib/self-update.sh"
 self_update_checkout "$PROJECT_ROOT" "$PROJECT_ROOT/customize.sh" "$@"
 source "$PROJECT_ROOT/lib/common.sh"
@@ -32,6 +36,7 @@ AUTOLOGIN_REQUEST=keep
 while (($#)); do
   case "$1" in
     --dry-run) DRY_RUN=true ;;
+    -v|--verbose) VERBOSE=true ;;
     --no-self-update) ;;
     --non-interactive) NON_INTERACTIVE=true ;;
     --yes) ASSUME_YES=true ;;
@@ -45,7 +50,7 @@ while (($#)); do
       PLUGINS="${ALL_PLUGINS// /,}"; UPDATES="${ALL_UPDATE_TASKS// /,}"
       ;;
     -h|--help)
-      printf 'Usage: ./customize.sh [--components LIST] [--features LIST] [--plugins LIST] [--updates LIST] [--autologin keep|enable|disable] [--select-all] [--dry-run] [--non-interactive] [--yes] [--no-self-update]\n'
+      printf 'Usage: ./customize.sh [--components LIST] [--features LIST] [--plugins LIST] [--updates LIST] [--autologin keep|enable|disable] [--select-all] [--dry-run] [--verbose] [--non-interactive] [--yes] [--no-self-update]\n'
       print_selection_help
       exit 0
       ;;
@@ -54,27 +59,40 @@ while (($#)); do
   shift
 done
 
+trap 'on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
+diagnostics_set_stage preflight
 require_non_root
 detect_platform
+diagnostics_record_platform
 init_ui
 check_supported_platform
 [[ "$DISTRO_FAMILY" != nixos ]] || die "NixOS is declarative: change the generated module selections and rebuild."
+diagnostics_set_stage selections
 prepare_selections customize
+check_privilege_tool
 ui_confirm "Apply the displayed component and feature changes? Deselected managed configurations will be removed; packages and user files remain." \
   || { info "Customization cancelled; no backup or changes were made."; exit 0; }
 
+diagnostics_set_stage backup
 create_backup_set "customize" "Backup made immediately before adding, updating, or removing selected features"
 backup_install_state
 backup_selected_config_roots
 update_task_selected packages && NIRI_BOOTSTRAP_UPGRADE=true
+diagnostics_set_stage packages
 install_selected_packages
+diagnostics_set_stage configuration
 update_selected_configs
+diagnostics_set_stage removal
 remove_deselected_components
+diagnostics_set_stage features
 install_selected_features
 remove_deselected_features
 update_lazyvim_plugins_if_selected
+diagnostics_set_stage autologin
 apply_autologin_selection
+diagnostics_set_stage state
 write_install_manifest
 commit_install_state customize
+diagnostics_set_stage reload
 reload_selected_configuration
 info "Customization complete. Packages and protected user configuration were left in place."

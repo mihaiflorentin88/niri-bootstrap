@@ -2,7 +2,7 @@
 
 | Family | Supported releases | Niri | Noctalia v5 |
 |---|---|---|---|
-| Arch | Arch, EndeavourOS, CachyOS, current Manjaro | Configured pacman repository; official source fallback | Configured pacman repository (including CachyOS); official source fallback; AUR last |
+| Arch | Arch, EndeavourOS, CachyOS, current Manjaro | Configured pacman repository; optional official CachyOS repository setup; official source fallback | Configured pacman repository; optional official CachyOS repository setup; official source fallback; AUR last |
 | Fedora | Fedora and current compatible derivatives | Native package or official source | Fedora 44+ native; source fallback earlier |
 | Debian | Debian 13/Trixie and Sid | Native when available; official source fallback | Project APT repository |
 | Ubuntu | 24.04+ and compatible derivatives | Native when available; official source fallback | Project repository on 26.04; source fallback otherwise |
@@ -18,10 +18,11 @@ Third-party package repositories are never added silently. The wizard names the 
 
 ## Arch-family package priority
 
-The installer refreshes and queries every repository already configured in `pacman.conf` before using a fallback. On CachyOS this means its official repositories can provide both `niri` and `noctalia`; no AUR helper is involved. The fallback order is:
+The installer refreshes and queries every repository already configured in `pacman.conf` before using a fallback. On CachyOS this means its official repositories can provide both `niri` and `noctalia`; no AUR helper is involved. On vanilla Arch or another derivative, a missing package triggers an offer to use CachyOS's official CPU-detecting repository installer. Existing repository names are checked with `pacman-conf`, so setup is never duplicated. The fallback order is:
 
 1. Existing package or configured pacman repository
-2. Latest stable release from the project's official source
-3. AUR `noctalia-git`, only after explicit confirmation
+2. Explicitly approved official CachyOS repository setup, followed by another pacman lookup
+3. Latest stable release from the project's official source
+4. AUR `noctalia-git`, only after explicit confirmation
 
-The bootstrap does not inject CachyOS repositories into plain Arch or another derivative. Those repositories are distribution-level infrastructure and require the derivative's keyring, mirror list, and repository ordering; adding only a package URL would be unsafe. If a derivative has an official repository, it should already be configured by that distribution and will be discovered automatically.
+The bootstrap never writes ad-hoc CachyOS repository entries or package URLs. It follows the [official CachyOS repository procedure](https://wiki.cachyos.org/features/optimized_repos/): download `cachyos-repo.tar.xz` over HTTPS, reject unsafe archive paths and links, back up `/etc/pacman.conf`, and run CachyOS's own installer so CPU compatibility, keyring, mirror lists, and ordering are handled together. The wizard discloses that enabling the general `cachyos` repository can install CachyOS's pacman fork. Restoring the recorded pacman configuration is supported, but repository removal and package downgrades remain an explicit administrator operation.

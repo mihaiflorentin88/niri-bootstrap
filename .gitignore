@@ -1,6 +1,52 @@
+# Local agent and editor state
+.agents/
+.codex/
+.idea/
+.vscode/
+.fleet/
+*.swp
+*.swo
+*~
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Python bytecode, tooling, and coverage
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Build systems and local caches
 .cache/
+.direnv/
+.devenv/
 build/
+dist/
 result
+result-*
+
+# Test and runtime output
 tests/.tmp/
 *.log
 *.tap
+*.tmp
+*.bak
+*.orig
+*.rej
+core
+core.*
+
+# Operating-system metadata
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -9,6 +9,8 @@
 
 Do not run `install.sh` as root. The installer requests elevated privileges only for package, service, display-manager, and `/usr/local` operations.
 
+Add `-v` or `--verbose` to install, update, customize, uninstall, verify, restore, plugin, and source-install commands when diagnosing a failure. Verbose mode does not authorize additional actions or change selections. It creates a sanitized, user-readable-only log in `~/.local/state/niri-bootstrap/logs/` and prints its location immediately.
+
 Before any package installation transaction, the bootstrap queries the native package database for every requested package and source-build dependency. Already-installed packages are skipped during a clean install. During `update`, installed packages are still detected first and are then included only in the distribution's normal upgrade transaction.
 
 ## Wizard flow
@@ -23,6 +25,10 @@ For each selected component it:
 4. Creates a dated, described backup before adding, replacing, or removing anything.
 5. Deploys managed configuration and creates the user-owned layer.
 6. Enables relevant services and prepares Noctalia’s declarative plugin list.
+
+Package/configuration failures stop the operation. If an optional service, plugin IPC operation, session reload, or desktop integration fails, an interactive run explains the failure and asks whether to continue. Noninteractive runs stop because they cannot obtain that decision.
+
+On Arch and CachyOS, package operations also detect an active pacman database lock, record configured repository names, distinguish installed and repository-available packages, and retain the complete package-manager failure output in verbose mode. If a package is absent, the wizard checks for existing CachyOS entries and can run CachyOS's official CPU-aware repository installer once after explicit confirmation. The prompt explains that the general CachyOS repository may replace vanilla pacman with CachyOS's fork. Never delete `/var/lib/pacman/db.lck` while another package manager is active.
 
 Use `--conflict ask`, `skip`, or `replace` to choose how existing component directories are handled. Noninteractive mode defaults to `skip`.
 

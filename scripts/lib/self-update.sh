@@ -9,6 +9,7 @@ self_update_checkout() {
   local dry_run=false skip=false
 
   [[ "${NIRI_BOOTSTRAP_SELF_UPDATED:-false}" == true ]] && return 0
+  diagnostics_set_stage repository-update 2>/dev/null || true
   [[ "${NIRI_BOOTSTRAP_SKIP_SELF_UPDATE:-false}" == true ]] && skip=true
   for argument in "$@"; do
     case "$argument" in
@@ -45,7 +46,13 @@ self_update_checkout() {
 
   before="$(git -C "$checkout" rev-parse HEAD)"
   printf 'Checking the repository for updates...\n'
-  if ! git -C "$checkout" pull --ff-only; then
+  diagnostics_log COMMAND "git -C $checkout pull --ff-only" 2>/dev/null || true
+  if declare -F diagnostics_run >/dev/null; then
+    diagnostics_run git -C "$checkout" pull --ff-only || {
+      printf 'error: repository update failed; resolve the Git or network error, or rerun with --no-self-update.\n' >&2
+      return 1
+    }
+  elif ! git -C "$checkout" pull --ff-only; then
     printf 'error: repository update failed; resolve the Git or network error, or rerun with --no-self-update.\n' >&2
     return 1
   fi

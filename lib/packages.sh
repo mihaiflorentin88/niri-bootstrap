@@ -1,6 +1,79 @@
 #!/usr/bin/env bash
 
 declare -Ag PACKAGE_MAP=()
+CACHYOS_REPO_OFFERED=false
+
+cachyos_repositories_configured() {
+  if command_exists pacman-conf && pacman-conf --repo-list 2>/dev/null | grep -Eq '^cachyos($|-)'; then
+    return 0
+  fi
+  grep -Eq '^[[:space:]]*\[cachyos(-[^]]*)?\][[:space:]]*$' /etc/pacman.conf 2>/dev/null
+}
+
+validate_repository_archive() {
+  local archive="$1" entry listing
+  tar -tJf "$archive" >/dev/null 2>&1 || return 1
+  while IFS= read -r entry; do
+    case "$entry" in
+      /*|../*|*/../*|*/..) return 1 ;;
+    esac
+  done < <(tar -tJf "$archive")
+  while IFS= read -r listing; do
+    case "${listing:0:1}" in l|h) return 1 ;; esac
+  done < <(tar -tvJf "$archive")
+}
+
+install_cachyos_repositories() {
+  local archive_url=https://mirror.cachyos.org/cachyos-repo.tar.xz
+  local work_dir archive installer installer_count
+  if cachyos_repositories_configured; then
+    info "CachyOS repositories are already configured; skipping repository setup."
+    return 0
+  fi
+  if [[ "$DRY_RUN" == true ]]; then
+    info "Would download and run CachyOS's official CPU-aware repository installer from $archive_url"
+    PACKAGE_METADATA_REFRESHED=false
+    return 0
+  fi
+
+  backup_path /etc/pacman.conf
+  work_dir="$(mktemp -d)"
+  archive="$work_dir/cachyos-repo.tar.xz"
+  if command_exists curl; then
+    run_cmd curl --fail --location --proto '=https' --tlsv1.2 --output "$archive" "$archive_url"
+  elif command_exists wget; then
+    run_cmd wget --https-only --output-document="$archive" "$archive_url"
+  else
+    die "curl or wget is required to download CachyOS's official repository installer."
+  fi
+  validate_repository_archive "$archive" || die "The CachyOS repository archive contains an unsafe path and was rejected."
+  run_cmd tar -xJf "$archive" -C "$work_dir"
+  installer_count="$(find "$work_dir" -type f -name cachyos-repo.sh | wc -l)"
+  [[ "$installer_count" -eq 1 ]] || die "Expected exactly one cachyos-repo.sh in the official archive; found $installer_count."
+  installer="$(find "$work_dir" -type f -name cachyos-repo.sh -print -quit)"
+  (
+    cd -- "$(dirname -- "$installer")"
+    run_root bash ./cachyos-repo.sh
+  ) || die "CachyOS's official repository installer failed. The pre-change pacman.conf is in the bootstrap backup."
+  rm -rf -- "$work_dir"
+  cachyos_repositories_configured || die "The CachyOS installer completed but no CachyOS repository appears in pacman-conf."
+  PACKAGE_METADATA_REFRESHED=false
+  info "CachyOS repositories were added once using the official CPU-aware installer."
+}
+
+offer_cachyos_repositories() {
+  local packages="$*"
+  [[ "$DISTRO_FAMILY" == arch ]] || return 1
+  if cachyos_repositories_configured; then
+    info "CachyOS repositories are already configured; they will not be added again."
+    return 1
+  fi
+  [[ "$CACHYOS_REPO_OFFERED" == false ]] || return 1
+  CACHYOS_REPO_OFFERED=true
+  ui_confirm "Packages are missing from current pacman repositories: $packages. Add CachyOS's official CPU-optimized repositories? Its official installer may replace vanilla pacman with the CachyOS fork." \
+    || { warn "CachyOS repository setup was declined."; return 1; }
+  install_cachyos_repositories
+}
 
 load_package_map() {
   local map_file="$PROJECT_ROOT/packages/$DISTRO_FAMILY.conf"
@@ -12,7 +85,13 @@ load_package_map() {
 refresh_package_metadata() {
   [[ "${PACKAGE_METADATA_REFRESHED:-false}" == true ]] && return
   case "$DISTRO_FAMILY" in
-    arch) run_root pacman -Sy --noconfirm ;;
+    arch)
+      [[ ! -e /var/lib/pacman/db.lck ]] || die "Pacman's database is locked at /var/lib/pacman/db.lck. Finish the other package-manager process before retrying; do not remove an active lock."
+      if command_exists pacman-conf; then
+        diagnostics_log PACKAGE "configured pacman repositories: $(pacman-conf --repo-list 2>/dev/null | tr '\n' ' ')"
+      fi
+      run_root pacman -Sy --noconfirm || die "Pacman metadata refresh failed. Check network access, mirrors, keyring/signature messages, and the verbose log."
+      ;;
     fedora) run_root dnf -y makecache ;;
     debian) run_root apt-get update ;;
     opensuse) run_root zypper --non-interactive refresh ;;
@@ -23,7 +102,7 @@ refresh_package_metadata() {
 }
 
 install_packages() {
-  local -a candidates=() missing=() packages=("$@")
+  local -a candidates=() missing=() unavailable=() packages=("$@")
   local pkg
 
   # Always inspect installed state before refreshing metadata or creating an
@@ -45,6 +124,10 @@ install_packages() {
   done
   ((${#candidates[@]})) || return 0
 
+  if [[ "${VERBOSE:-false}" == true ]]; then
+    diagnostics_log CONTEXT "filesystem: $(df -Pk / 2>/dev/null | tail -n 1)"
+  fi
+
   # Repository additions set PACKAGE_METADATA_REFRESHED=false; refresh only
   # after the installed-state preflight and before availability checks.
   refresh_package_metadata
@@ -52,14 +135,32 @@ install_packages() {
     if package_available "$pkg"; then
       missing+=("$pkg")
     else
-      warn "Package is unavailable in configured repositories: $pkg"
+      unavailable+=("$pkg")
+    fi
+  done
+  if ((${#unavailable[@]})) && offer_cachyos_repositories "${unavailable[@]}"; then
+    refresh_package_metadata
+    local -a still_unavailable=()
+    for pkg in "${unavailable[@]}"; do
+      if package_available "$pkg"; then missing+=("$pkg"); else still_unavailable+=("$pkg"); fi
+    done
+    unavailable=("${still_unavailable[@]}")
+  fi
+  for pkg in "${unavailable[@]}"; do
+    if [[ "$DISTRO_FAMILY" == arch ]]; then
+      warn "Package is unavailable after checking configured pacman repositories and the CachyOS repository path: $pkg"
+    else
+      warn "Package is unavailable in the configured $DISTRO_FAMILY repositories after metadata refresh: $pkg"
     fi
   done
   ((${#missing[@]})) || return 0
   case "$DISTRO_FAMILY" in
     # -Syu avoids leaving an Arch-family system in a partial-upgrade state after
     # refreshing repository metadata. It also installs the newest repo build.
-    arch) run_root pacman -Syu --needed --noconfirm "${missing[@]}" ;;
+    arch)
+      run_root pacman -Syu --needed --noconfirm "${missing[@]}" \
+        || die "Pacman could not complete the package transaction.$(diagnostics_failure_hint) See the verbose log for its complete output."
+      ;;
     fedora) run_root dnf install -y "${missing[@]}" ;;
     debian) run_root apt-get install -y "${missing[@]}" ;;
     opensuse) run_root zypper --non-interactive install "${missing[@]}" ;;
@@ -85,6 +186,22 @@ install_selected_packages() {
   done
   ensure_niri
   ensure_noctalia_v5
+  verify_selected_component_commands
+}
+
+verify_selected_component_commands() {
+  [[ "$DRY_RUN" == true ]] && return 0
+  local component command
+  for component in "${SELECTED_COMPONENTS[@]}"; do
+    case "$component" in
+      niri) command=niri ;;
+      noctalia) command=noctalia ;;
+      lazyvim) command=nvim ;;
+      btop) command=btop ;;
+      *) continue ;;
+    esac
+    command_exists "$command" || die "The selected $component component did not provide the required '$command' command. Review the package-manager output in the diagnostic log."
+  done
 }
 
 ensure_niri() {
@@ -140,6 +257,14 @@ install_noctalia_arch() {
   fi
 
   warn "Noctalia is unavailable from the currently configured pacman repositories."
+  if offer_cachyos_repositories noctalia; then
+    refresh_package_metadata
+    if package_available noctalia; then
+      info "Installing Noctalia from the newly configured CachyOS repositories with pacman."
+      install_packages noctalia
+      return
+    fi
+  fi
   if ui_confirm "Build the newest stable Noctalia v5 release from official source before considering AUR?"; then
     if install_noctalia_source false; then return; fi
     warn "The official source build failed; AUR remains available as the final fallback."
@@ -252,7 +377,20 @@ install_noctalia_debian() {
 configure_selected_services() {
   [[ "$DISTRO_FAMILY" == nixos ]] && return 0
   if component_selected noctalia && command_exists systemctl; then
-    run_root systemctl enable --now NetworkManager.service
-    run_root systemctl enable --now bluetooth.service || warn "Bluetooth service could not be enabled."
+    enable_optional_service NetworkManager.service
+    enable_optional_service bluetooth.service
   fi
+}
+
+enable_optional_service() {
+  local unit="$1"
+  if ! systemctl list-unit-files "$unit" --no-legend 2>/dev/null | grep -q "^$unit"; then
+    handle_optional_failure "Optional service $unit is not available."
+    return
+  fi
+  if systemctl is-enabled --quiet "$unit" && systemctl is-active --quiet "$unit"; then
+    info "Service is already enabled and active; skipping: $unit"
+    return
+  fi
+  run_root systemctl enable --now "$unit" || handle_optional_failure "Could not enable or start optional service $unit."
 }

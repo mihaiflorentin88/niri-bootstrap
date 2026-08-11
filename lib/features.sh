@@ -37,7 +37,9 @@ install_keybind_creator() {
     /usr/local/bin/niri-bootstrap-add-keybind 755 feature:keybind-creator
   install_managed_file "$PROJECT_ROOT/assets/applications/niri-bootstrap-add-keybind.desktop" \
     "$HOME/.local/share/applications/niri-bootstrap-add-keybind.desktop" 644 feature:keybind-creator
-  command_exists update-desktop-database && run_cmd update-desktop-database "$HOME/.local/share/applications" || true
+  if command_exists update-desktop-database; then
+    run_cmd update-desktop-database "$HOME/.local/share/applications" || true
+  fi
 }
 
 install_steam_shortcuts() {
@@ -161,7 +163,7 @@ reconcile_noctalia_plugins() {
     return
   fi
   command_exists noctalia || { warn "Noctalia is unavailable; plugin intent remains declared for first start."; return; }
-  noctalia msg plugins list >/dev/null 2>&1 || { info "Noctalia will reconcile plugins when it next starts."; return; }
+  diagnostics_probe noctalia msg plugins list || { info "Noctalia will reconcile plugins when it next starts."; return; }
   local plugin
   local needs_source_update=false
   update_task_selected noctalia-plugins && needs_source_update=true
@@ -169,14 +171,14 @@ reconcile_noctalia_plugins() {
     array_contains "$plugin" "${ENABLED_PLUGINS[@]}" || needs_source_update=true
   done
   if [[ "$needs_source_update" == true ]]; then
-    noctalia msg plugins update official || true
-    noctalia msg plugins update community || true
+    diagnostics_run noctalia msg plugins update official || true
+    diagnostics_run noctalia msg plugins update community || true
   fi
   for plugin in $ALL_PLUGINS; do
     if plugin_selected "$plugin"; then
-      noctalia msg plugins enable "$plugin" || warn "Could not enable $plugin."
+      diagnostics_run noctalia msg plugins enable "$plugin" || handle_optional_failure "Could not enable optional Noctalia plugin $plugin."
     elif [[ "${CUSTOMIZE_MODE:-false}" == true ]]; then
-      noctalia msg plugins disable "$plugin" || warn "Could not disable $plugin."
+      diagnostics_run noctalia msg plugins disable "$plugin" || handle_optional_failure "Could not disable optional Noctalia plugin $plugin."
     fi
   done
 }

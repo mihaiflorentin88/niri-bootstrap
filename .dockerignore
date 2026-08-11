@@ -1,6 +1,26 @@
 .git
 .agents
 .codex
+__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+coverage.xml
+htmlcov
+.cache
+.direnv
+.devenv
+build
+dist
+result
+result-*
+tests/.tmp
+*.log
+*.tap
+.env
+.env.*
 
 # Binary wallpapers are deployed by the installer but are not needed by the
 # syntax, unit, privacy, or native configuration validation images.

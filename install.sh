@@ -3,6 +3,10 @@ set -Eeuo pipefail
 
 PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 readonly PROJECT_ROOT
+source "$PROJECT_ROOT/lib/diagnostics.sh"
+diagnostics_parse_early "$@"
+diagnostics_init install
+trap 'diagnostics_on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
 # shellcheck disable=SC1091
 source "$PROJECT_ROOT/scripts/lib/self-update.sh"
 self_update_checkout "$PROJECT_ROOT" "$PROJECT_ROOT/install.sh" "$@"
@@ -36,6 +40,7 @@ Usage: ./install.sh [options]
 
 Options:
   --dry-run                 Print actions without changing the system
+  -v, --verbose             Print commands and save a sanitized diagnostic log
   --no-self-update          Do not run git pull before starting
   --non-interactive         Do not prompt (existing configs are skipped)
   --yes                     Accept normal confirmations
@@ -56,6 +61,7 @@ parse_args() {
   while (($#)); do
     case "$1" in
       --dry-run) DRY_RUN=true ;;
+      -v|--verbose) VERBOSE=true ;;
       --no-self-update) ;;
       --non-interactive) NON_INTERACTIVE=true; CONFLICT_POLICY="skip" ;;
       --yes) ASSUME_YES=true ;;
@@ -80,28 +86,40 @@ parse_args() {
 
 main() {
   parse_args "$@"
+  diagnostics_set_stage preflight
   require_non_root
   detect_platform
+  diagnostics_record_platform
   init_ui
   check_supported_platform
   check_network_tools
 
   ui_welcome
+  diagnostics_set_stage selections
   prepare_selections install
+  check_privilege_tool
 
+  diagnostics_set_stage backup
   create_backup_set "clean-install" "Initial installation or explicit reinstall of selected components"
   backup_install_state
+  diagnostics_set_stage packages
   install_selected_packages
+  diagnostics_set_stage configuration
   deploy_selected_configs
+  diagnostics_set_stage services
   configure_selected_services
+  diagnostics_set_stage features
   install_selected_features
+  diagnostics_set_stage autologin
   apply_autologin_selection
 
+  diagnostics_set_stage state
   write_install_manifest
   commit_install_state install
+  diagnostics_set_stage reload
   reload_selected_configuration
   ui_summary
 }
 
-trap 'on_error "$LINENO" "$?"' ERR
+trap 'on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
 main "$@"

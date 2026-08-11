@@ -2,7 +2,7 @@
 
 An interactive, modular installer for a complete Niri desktop built around [Noctalia v5](https://docs.noctalia.dev/v5/), LazyVim, and btop.
 
-On Arch-family systems, configured pacman repositories always take priority. This includes CachyOS's official packages for Niri and Noctalia. Official source is the next fallback, and AUR is used only as a final, explicitly confirmed option.
+On Arch-family systems, pacman always takes priority. The bootstrap checks existing repositories first and, when a required package is missing, can add CachyOS's official CPU-aware repositories after confirmation. Existing CachyOS entries are detected so they are never duplicated. Official source is the next fallback, and AUR is used only as a final, explicitly confirmed option.
 
 The repository contains:
 
@@ -31,6 +31,15 @@ Preview without changes:
 ```bash
 ./install.sh --dry-run
 ```
+
+For troubleshooting, add `--verbose`. Commands, stages, package decisions, and failures are printed and written to a sanitized `0600` log under `~/.local/state/niri-bootstrap/logs/`:
+
+```bash
+./install.sh --verbose
+./verify.sh --verbose
+```
+
+Verbose logs redact the home directory, local user and host names, IP and MAC addresses, email-like values, credentialed URLs, and common secret assignments. The installer never dumps the complete environment. Review a log before sharing it because arbitrary third-party tools may use application-specific secret formats.
 
 The install and update entrypoints first run `git pull --ff-only` and restart themselves when the checkout changes. Use `--no-self-update` for an intentional offline or pinned run.
 
@@ -75,7 +84,7 @@ Run:
 ./update.sh
 ```
 
-Updates refresh package metadata, upgrade selected components, update managed configuration, synchronize LazyVim plugins, and refresh Noctalia plugin sources. They never replace these user-owned files:
+Updates always reconcile missing packages and managed configuration for selected components. Package upgrades, LazyVim synchronization, and Noctalia source refreshes remain individually selectable. Updates never replace these user-owned files:
 
 - `~/.config/niri/user/*.kdl`
 - `~/.config/noctalia/90-user.toml`
@@ -180,6 +189,7 @@ When the optional creator is installed, open `Mod+Space` and search for **Add cu
 - Downloads use HTTPS and official or upstream-documented locations.
 - `scripts/audit-privacy.sh` scans tracked text for likely credentials and personal data.
 - Runtime caches and Noctalia state are never vendored.
+- Verbose diagnostics are sanitized, stored outside the repository, and readable only by the current user.
 
 See [troubleshooting](docs/troubleshooting.md) when a package or plugin is unavailable.
 

@@ -16,16 +16,31 @@ color() {
   local code="$1"; shift
   if [[ -n "$NO_COLOR" || ! -t 1 ]]; then printf '%s\n' "$*"; else printf '\033[%sm%s\033[0m\n' "$code" "$*"; fi
 }
-info() { color '1;34' "==> $*"; }
-warn() { color '1;33' "warning: $*" >&2; }
-die() { color '1;31' "error: $*" >&2; exit 1; }
+if ! declare -F diagnostics_run >/dev/null; then
+  diagnostics_run() { "$@"; }
+  diagnostics_probe() { "$@" >/dev/null 2>&1; }
+  diagnostics_log() { :; }
+  diagnostics_set_stage() { CURRENT_STAGE="$1"; }
+  diagnostics_on_error() { :; }
+fi
+
+info() { color '1;34' "==> $*"; diagnostics_log INFO "$*"; }
+warn() { color '1;33' "warning: $*" >&2; diagnostics_log WARN "$*"; }
+die() {
+  color '1;31' "error: $*" >&2
+  diagnostics_log ERROR "$*"
+  if [[ "${VERBOSE:-false}" == true ]]; then
+    diagnostics_on_error "${BASH_LINENO[0]:-unknown}" 1 "die: $*" "${BASH_SOURCE[1]:-unknown}"
+  fi
+  exit 1
+}
 
 run_cmd() {
   if [[ "${DRY_RUN:-false}" == true ]]; then
     printf '[dry-run]'; printf ' %q' "$@"; printf '\n'
     return 0
   fi
-  "$@"
+  diagnostics_run "$@"
 }
 
 run_root() {
@@ -54,6 +69,23 @@ normalize_components() {
 
 safe_mkdir() { run_cmd mkdir -p -- "$1"; }
 
+handle_optional_failure() {
+  local description="$1"
+  warn "$description"
+  if [[ "${NON_INTERACTIVE:-false}" == true ]]; then
+    die "Noninteractive mode stops after a nonessential integration failure."
+  fi
+  if ! declare -F ui_confirm >/dev/null; then
+    diagnostics_log DECISION "no interactive UI available; continued after optional failure"
+    return 0
+  fi
+  if ui_confirm "${description} Continue with the remaining work?"; then
+    diagnostics_log DECISION "continued after optional failure: $description"
+    return 0
+  fi
+  die "Stopped after a nonessential integration failure at the user's request."
+}
+
 record_deployed_path() {
   local path="$1" owner="${2:-assets}"
   DEPLOYED_PATHS+=("$path")
@@ -61,6 +93,7 @@ record_deployed_path() {
 }
 
 on_error() {
-  local line="$1" status="$2"
-  warn "Installation stopped at line $line (status $status). Existing files remain in backup set ${BACKUP_ID:-not-created}."
+  local line="$1" status="$2" command="${3:-unknown}" source_file="${4:-unknown}"
+  diagnostics_on_error "$line" "$status" "$command" "$source_file"
+  warn "Operation stopped. Existing files remain in backup set ${BACKUP_ID:-not-created}."
 }

@@ -1,5 +1,21 @@
 # Troubleshooting
 
+## Installer or updater stopped
+
+Rerun the same command with verbose diagnostics:
+
+```bash
+./install.sh --verbose
+# or, after a partial installation:
+./verify.sh --verbose
+```
+
+The command prints the path to a sanitized log under `~/.local/state/niri-bootstrap/logs/`. It includes stages, commands, exit statuses, package decisions, the failing source line, and the backup identifier. Home paths, local user/host names, network addresses, email-like values, credentialed URLs, and common secret assignments are redacted. Review arbitrary third-party output before sharing the file.
+
+On CachyOS/Arch, common causes are another package manager holding `/var/lib/pacman/db.lck`, an out-of-date mirror, a keyring/signature error, insufficient disk space, a package conflict, sudo authentication, or a failed pre-run `git pull`. The verbose log preserves pacman's actual error instead of reducing it to a generic package failure. Use `--no-self-update` only when the reported failure is specifically the repository update.
+
+If vanilla Arch does not provide a selected package, accept the described CachyOS repository offer to retry it through pacman. The bootstrap checks `pacman-conf --repo-list` first and never adds CachyOS repositories twice. Declining leaves repository configuration unchanged and moves to the official-source fallback; AUR remains the final separately confirmed option.
+
 ## A setting is ignored
 
 Noctalia’s GUI override at `~/.local/state/noctalia/settings.toml` has higher priority than files under `~/.config/noctalia`. Move that state file aside and restart Noctalia to test the declarative configuration.

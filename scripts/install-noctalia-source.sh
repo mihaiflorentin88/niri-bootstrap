@@ -1,18 +1,30 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+# shellcheck source=lib/diagnostics.sh
+source "$script_dir/../lib/diagnostics.sh"
+diagnostics_parse_early "$@"
+diagnostics_init noctalia-source
+trap 'diagnostics_on_error "$LINENO" "$?" "$BASH_COMMAND" "${BASH_SOURCE[0]}"' ERR
+
 distro=""
 dry_run=false
 while (($#)); do
-  case "$1" in --distro) shift; distro="$1" ;; --dry-run) dry_run=true ;; *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;; esac
+  case "$1" in
+    --distro) shift; distro="$1" ;;
+    --dry-run) dry_run=true ;;
+    -v|--verbose) VERBOSE=true ;;
+    -h|--help) printf 'Usage: scripts/install-noctalia-source.sh --distro FAMILY [--dry-run] [--verbose]\n'; exit 0 ;;
+    *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
+  esac
   shift
 done
 [[ -n "$distro" ]] || { printf '%s\n' '--distro is required' >&2; exit 2; }
 
-run() { if [[ "$dry_run" == true ]]; then printf '[dry-run]'; printf ' %q' "$@"; printf '\n'; else "$@"; fi; }
+run() { if [[ "$dry_run" == true ]]; then printf '[dry-run]'; printf ' %q' "$@"; printf '\n'; else diagnostics_run "$@"; fi; }
 root() { if ((EUID == 0)); then run "$@"; else run sudo "$@"; fi; }
 
-script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 # shellcheck disable=SC1091
 source "$script_dir/lib/source-dependencies.sh"
 

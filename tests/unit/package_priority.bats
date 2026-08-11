@@ -38,6 +38,7 @@ setup() {
 
 @test "official source is attempted before AUR" {
   package_available() { return 1; }
+  offer_cachyos_repositories() { echo cachyos-checked; return 1; }
   ui_confirm() { return 0; }
   install_noctalia_source() { echo official-source; }
   install_noctalia_arch_aur() { echo unexpected-aur; }
@@ -46,6 +47,7 @@ setup() {
 
   [ "$status" -eq 0 ]
   [[ "$output" == *"official-source"* ]]
+  [[ "$output" == *"cachyos-checked"* ]]
   [[ "$output" != *"unexpected-aur"* ]]
 }
 
@@ -59,4 +61,31 @@ setup() {
   [ "$status" -eq 0 ]
   [[ "$output" == *"Already installed; skipping AUR package transaction"* ]]
   [[ "$output" != *"unexpected-transaction"* ]]
+}
+
+@test "missing Arch package is retried after approved CachyOS repository setup" {
+  local repo_added=false
+  package_installed() { return 1; }
+  refresh_package_metadata() { echo metadata-refresh; }
+  package_available() { [[ "$repo_added" == true ]]; }
+  offer_cachyos_repositories() { repo_added=true; echo cachyos-added; }
+  run_root() { echo "pacman-transaction:$*"; }
+
+  run install_packages noctalia
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"cachyos-added"* ]]
+  [[ "$output" == *"pacman-transaction:pacman -Syu --needed --noconfirm noctalia"* ]]
+}
+
+@test "existing CachyOS repositories are never added twice" {
+  pacman-conf() { [[ "$1" == --repo-list ]] && printf 'core\nextra\ncachyos-v3\ncachyos\n'; }
+  command_exists() { command -v "$1" >/dev/null 2>&1; }
+  run_cmd() { echo unexpected-download; }
+
+  run install_cachyos_repositories
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"already configured"* ]]
+  [[ "$output" != *"unexpected-download"* ]]
 }

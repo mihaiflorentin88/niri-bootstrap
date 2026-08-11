@@ -180,21 +180,21 @@ reload_selected_configuration() {
   local reload_failed=false
 
   if component_selected niri && command_exists niri; then
-    if niri msg action load-config-file >/dev/null 2>&1; then
+    if diagnostics_probe niri msg action load-config-file; then
       info "Reloaded the active Niri configuration."
     else
-      warn "Niri is not running in this user session or rejected the reload. It will use the new configuration at next login."
+      handle_optional_failure "Niri is not running in this user session or rejected the reload; it will use the new configuration at next login."
       reload_failed=true
     fi
   fi
 
   if component_selected noctalia && command_exists noctalia; then
-    if noctalia msg config-reload >/dev/null 2>&1; then
+    if diagnostics_probe noctalia msg config-reload; then
       info "Reloaded the active Noctalia configuration."
     else
       # Noctalia also watches both config layers, but an inactive shell cannot
       # receive IPC. It will load the files when it starts.
-      warn "Noctalia is not running in this user session or rejected the explicit reload. It will load the configuration when it starts."
+      handle_optional_failure "Noctalia is not running in this user session or rejected the reload; it will load the configuration when it starts."
       reload_failed=true
     fi
   fi
